@@ -76,7 +76,11 @@ Get `Copycat_<version>_aarch64.dmg` from the [latest release](https://github.com
    xattr -dr com.apple.quarantine /Applications/Copycat.app
    ```
 
-4. Press ⇧⌘V. The first launch asks to use Copycat's key in your Keychain (choose **Always Allow**), and the first paste asks for Accessibility permission.
+4. Press ⇧⌘V. The first paste asks for Accessibility permission.
+
+**After an update**, macOS also asks whether the new version may use the key that encrypts your saved history. The question comes from macOS, not Copycat. Enter your Mac login password and choose **Always Allow**, and your history carries over. If you choose Deny, Copycat saves nothing and leaves your saved history as it is.
+
+<img src="docs/screenshots/keychain.png" alt="macOS: Copycat wants to use your confidential information stored in “Copycat history” in your keychain." width="486">
 
 The release page lists the DMG's SHA-256 checksum, so you can check your download with `shasum -a 256`.
 
