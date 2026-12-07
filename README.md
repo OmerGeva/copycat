@@ -64,9 +64,19 @@ Pinned copies stay at the top. They are not pushed out by new copies, and Clear 
 Get `Copycat_<version>_aarch64.dmg` from the [latest release](https://github.com/OmerGeva/copycat/releases/latest). It runs on Macs with Apple silicon (M1 or later) and macOS 12 or later.
 
 1. Open the DMG and drag Copycat to Applications.
-2. Open Copycat. macOS will refuse the first time, because the app is not notarized by Apple.
-3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Copycat. You only do this once.
-4. Press ⇧⌘V. The first paste asks for Accessibility permission, and the first launch asks to store Copycat's key in your Keychain.
+2. Open Copycat. Because the app is not notarized by Apple, macOS stops it the first time with this message. Click **Done**, not Move to Trash.
+
+   <img src="docs/screenshots/not-opened.png" alt="macOS: “Copycat” Not Opened. Apple could not verify “Copycat” is free of malware." width="309">
+
+3. Open **System Settings → Privacy & Security** and scroll down to **Security**. Next to the line about Copycat, click **Open Anyway**, confirm with your password or Touch ID, then click **Open**. You only do this once per version.
+
+   Or, in Terminal, remove the download mark that triggers the check:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Copycat.app
+   ```
+
+4. Press ⇧⌘V. The first launch asks to use Copycat's key in your Keychain (choose **Always Allow**), and the first paste asks for Accessibility permission.
 
 The release page lists the DMG's SHA-256 checksum, so you can check your download with `shasum -a 256`.
 
