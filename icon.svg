@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffa45c"/>
+      <stop offset="1" stop-color="#f26b2a"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <!-- cat head -->
+  <path d="M262 330 L330 190 L430 300 Q512 280 594 300 L694 190 L762 330 Q800 420 790 520 Q770 760 512 790 Q254 760 234 520 Q224 420 262 330 Z" fill="#fff8f0"/>
+  <!-- eyes -->
+  <ellipse cx="410" cy="510" rx="34" ry="46" fill="#2b2118"/>
+  <ellipse cx="614" cy="510" rx="34" ry="46" fill="#2b2118"/>
+  <!-- nose + mouth -->
+  <path d="M492 600 L532 600 L512 624 Z" fill="#f26b2a"/>
+  <path d="M512 624 Q512 660 470 664 M512 624 Q512 660 554 664" stroke="#2b2118" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <!-- whiskers -->
+  <g stroke="#2b2118" stroke-width="10" stroke-linecap="round">
+    <line x1="300" y1="600" x2="390" y2="612"/>
+    <line x1="300" y1="650" x2="390" y2="640"/>
+    <line x1="724" y1="600" x2="634" y2="612"/>
+    <line x1="724" y1="650" x2="634" y2="640"/>
+  </g>
+</svg>

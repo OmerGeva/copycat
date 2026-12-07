@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Copycat</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="kinds.js" defer></script>
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <main class="surface menu" id="menu">
+      <div class="filter">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.6" />
+          <path d="M10.4 10.4 14 14" />
+        </svg>
+        <span class="token" id="chip" hidden></span>
+        <input id="q" type="text" placeholder="Type to filter, @ for an app" autocomplete="off" spellcheck="false" />
+        <span class="count" id="count"></span>
+      </div>
+      <p class="notice" id="notice" hidden></p>
+      <div id="rows" role="listbox"></div>
+      <div class="foot" id="foot">
+        <span id="foot-main"><b>Paste</b><kbd>↵</kbd></span>
+        <span>Double-tap<kbd>⌘</kbd>for shortcuts</span>
+      </div>
+      <div class="sheet" id="sheet" hidden>
+        <div><span id="sheet-group">By app</span><span><kbd>⌘</kbd><kbd>G</kbd></span></div>
+        <div><span>Pin</span><span><kbd>⌘</kbd><kbd>P</kbd></span></div>
+        <div><span>Details</span><span><kbd>⌘</kbd><kbd>I</kbd></span></div>
+        <div><span>Delete</span><span><kbd>⌘</kbd><kbd>⌫</kbd></span></div>
+        <div><span>Page</span><span><kbd>⌥</kbd><kbd>↑↓</kbd></span></div>
+        <div><span>Newest / oldest</span><span><kbd>⌘</kbd><kbd>↑↓</kbd></span></div>
+      </div>
+    </main>
+  </body>
+</html>

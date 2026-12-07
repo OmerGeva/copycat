@@ -1,0 +1,5 @@
+/src-tauri/target/
+/src-tauri/gen/schemas/
+.DS_Store
+# Working mockups, not part of the app
+/design/

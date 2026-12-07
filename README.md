@@ -1,0 +1,89 @@
+# Copycat
+
+A keyboard-first clipboard history for macOS. Press **⇧⌘V**, pick something you copied, and it pastes into the app you were already typing in.
+
+![The Copycat menu beside the pointer, with the full text of the selected copy](docs/screenshots/menu.png)
+
+## Features
+
+### It stays out of your way
+
+The menu opens beside the pointer and follows it, and never covers it. It takes the keyboard without becoming the active app, so the field you were typing in keeps its place. Type to filter, or press ⌘1 to ⌘9 to paste straight away.
+
+### See it before you paste it
+
+Links show their site first, code and commands use a monospaced font, colours get a swatch, and images are shown whole.
+
+![An image in the history with its preview](docs/screenshots/images.png)
+
+![A copied colour with a large swatch](docs/screenshots/colours.png)
+
+### Group by app
+
+⌘G groups your copies by the app they came from, most recent app first.
+
+![Copies grouped by app](docs/screenshots/by-app.png)
+
+### Search one app
+
+Type `@` to choose an app, then keep typing to search inside it.
+
+![Choosing an app with @](docs/screenshots/app-filter.png)
+
+![Searching within Google Chrome](docs/screenshots/app-search.png)
+
+### Pins and shortcuts
+
+Pinned copies stay at the top. They are not pushed out by new copies, and Clear History keeps them. Double-tap ⌘ to see every shortcut.
+
+![The shortcut list at the bottom of the menu](docs/screenshots/shortcuts.png)
+
+| Key | Action |
+|---|---|
+| ⇧⌘V | Open or close Copycat |
+| ↵ | Paste the selected copy |
+| ⌘1 to ⌘9 | Paste that row |
+| ↑ ↓ | Move; going past the end shows older copies |
+| ⌥↑ ⌥↓ | Move a page |
+| ⌘↑ ⌘↓ | Newest, oldest |
+| ⌘G | Group by app |
+| ⌘P | Pin or unpin |
+| ⌘I | Show or hide details |
+| ⌘⌫ | Delete |
+| esc | Clear the search, then close |
+
+## Privacy
+
+- **History is kept in memory.** Copycat does not save it to a file, and quitting clears it, pins included. Two display preferences are saved. macOS itself can swap any app's memory to disk.
+- **Marked secrets are skipped.** Copycat ignores copies an app has marked as [concealed, transient or auto-generated](https://nspasteboard.org), and anything copied while 1Password, Bitwarden, Passwords or Keychain Access is in front. A secret copied from anywhere else is kept like any other text.
+- **No network features.** Copycat has no accounts, updates or analytics. It is not sandboxed, so an outbound firewall is a sensible backstop.
+- **It keeps** 200 unpinned copies, of which up to 30 can be images. Images over 40 MB are skipped.
+
+## Install from source
+
+You need macOS 12 or later, Rust, and the Tauri command-line tool. There are no npm packages.
+
+```bash
+cargo install tauri-cli --version "^2" --locked
+```
+
+```bash
+./scripts/install.sh
+```
+
+The script builds Copycat, replaces `/Applications/Copycat.app`, and opens it. To paste for you, Copycat needs Accessibility permission, which macOS asks for the first time. Local builds are signed ad hoc, so macOS asks again after each rebuild.
+
+## Limits
+
+- Light appearance only.
+- Copies of both text and an image keep the text.
+- It does not start at login.
+- Other apps cannot use ⇧⌘V while Copycat is running.
+
+## About the screenshots
+
+They are rendered by `scripts/screenshots/make.py` from the app's own interface code, with made-up copies. macOS draws the frosted background in the app; the pictures approximate it. App icons belong to their owners.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

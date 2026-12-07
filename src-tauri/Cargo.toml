@@ -1,0 +1,37 @@
+[package]
+name = "copycat"
+version = "0.1.0"
+description = "A local clipboard history for macOS"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "macos-private-api", "image-png"] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSString", "NSArray", "NSData", "NSGeometry", "NSDictionary", "NSURL"] }
+objc2-app-kit = { version = "0.3", features = [
+  "NSPasteboard",
+  "NSWorkspace",
+  "NSRunningApplication",
+  "NSEvent",
+  "NSScreen",
+  "NSImageRep",
+  "NSBitmapImageRep",
+  "NSApplication",
+  "NSResponder",
+  "NSWindow",
+  "NSPanel",
+  "NSImage",
+  "objc2-core-graphics",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

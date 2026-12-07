@@ -1,0 +1,428 @@
+/* Copycat: light by default. The frosted material comes from macOS itself
+   (the window's vibrancy); these styles only draw on top of it. */
+:root {
+  --text: rgba(0, 0, 0, 0.88);
+  --dim: rgba(0, 0, 0, 0.5);
+  --faint: rgba(0, 0, 0, 0.32);
+  --line: rgba(0, 0, 0, 0.07);
+  --sel: rgba(0, 0, 0, 0.07);
+  --key: rgba(0, 0, 0, 0.06);
+  --tint: rgba(255, 255, 255, 0.35);
+  --edge: rgba(0, 0, 0, 0.12);
+  --hi: rgba(255, 255, 255, 0.75);
+  --notice: rgba(255, 159, 10, 0.16);
+  --radius: 12px;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  background: transparent;
+  color: var(--text);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+  overflow: hidden;
+}
+
+/* The panel surface: a light wash over the native material, a hairline edge
+   and a bright top highlight. Same radius as the window. */
+.surface {
+  border-radius: var(--radius);
+  background: var(--tint);
+  box-shadow: inset 0 0 0 0.5px var(--edge), inset 0 1px 0 var(--hi);
+}
+
+/* ---------- menu ---------- */
+.menu {
+  padding: 6px;
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.filter svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--faint);
+}
+
+#q {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+#q::placeholder {
+  color: var(--faint);
+}
+
+.count {
+  color: var(--faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.notice {
+  margin: 2px 4px 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--notice);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+#rows {
+  max-height: 400px;
+  overflow-y: auto;
+  contain: content; /* row changes never relayout the rest of the menu */
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px 4px;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.group .n {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Real app icons come from macOS; "blank" keeps the space when there is none. */
+.appicon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.appicon.blank {
+  border-radius: 4px;
+  background: var(--key);
+}
+
+.row.app .appicon {
+  width: 16px;
+  height: 16px;
+}
+
+.row.app .label b {
+  font-weight: 600;
+}
+
+/* The app tag in the search field after picking one with @ */
+.token {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 22px;
+  padding: 0 7px 0 4px;
+  border-radius: 6px;
+  background: var(--key);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.token .appicon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Bottom bar while ⌘ is held: every shortcut in two columns */
+.sheet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 14px;
+  margin-top: 4px;
+  padding: 8px 8px 2px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.sheet div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sheet kbd {
+  margin-left: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.row.on {
+  background: var(--sel);
+}
+
+.ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+}
+
+.ic svg {
+  width: 15px;
+  height: 15px;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label.code {
+  font: 12px var(--mono);
+}
+
+.dim {
+  color: var(--dim);
+}
+
+.pin {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--faint);
+}
+
+.key {
+  color: var(--faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  min-width: 18px;
+  text-align: right;
+}
+
+.row.on .key {
+  color: var(--dim);
+}
+
+.empty {
+  padding: 18px 10px;
+  color: var(--dim);
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+  padding: 7px 8px 2px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 11px;
+}
+
+/* Each hint is a row of text and key caps with even gaps between them. */
+.foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.foot b {
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.foot kbd {
+  margin: 0;
+}
+
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  margin-left: 3px;
+  border-radius: 5px;
+  background: var(--key);
+  font: 500 11px -apple-system, sans-serif;
+  color: var(--dim);
+}
+
+/* ---------- full-text panel ---------- */
+.fly-body {
+  padding: 14px 16px;
+  max-height: 220px;
+  overflow: hidden;
+}
+
+.fly-body pre {
+  font: 12px/1.55 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fly-body p {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.5;
+}
+
+.url-host {
+  font-size: 15px;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.url-path {
+  color: var(--dim);
+  font: 12px var(--mono);
+  margin-top: 4px;
+  word-break: break-all;
+}
+
+.fly-body.image {
+  display: grid;
+  place-items: center;
+  max-height: none;
+}
+
+.fly-image {
+  display: block;
+  border-radius: 6px;
+  box-shadow: 0 0 0 0.5px var(--edge);
+  background:
+    repeating-conic-gradient(rgba(0, 0, 0, 0.05) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+}
+
+.fly-color {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 10px 0 4px;
+}
+
+.fly-color .big {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.35), 0 0 0 1px var(--edge);
+}
+
+.fly-color span {
+  font: 13px var(--mono);
+}
+
+.more-text {
+  margin-top: 8px;
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px 9px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.summary .where {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.summary .where span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary .appicon {
+  width: 14px;
+  height: 14px;
+}
+
+.summary .hint {
+  flex: none;
+  color: var(--faint);
+}
+
+.info {
+  border-top: 1px solid var(--line);
+  padding: 4px 16px 10px;
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.kv:first-of-type {
+  border-top: 0;
+}
+
+.kv span:first-child {
+  color: var(--dim);
+}
+
+.kv span:last-child {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
