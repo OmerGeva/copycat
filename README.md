@@ -59,6 +59,17 @@ Pinned copies stay at the top. They are not pushed out by new copies, and Clear 
 - **No network features.** Copycat has no accounts, updates or analytics. It is not sandboxed, so an outbound firewall is a sensible backstop.
 - **It keeps** 200 unpinned copies, of which up to 30 can be images. Images over 40 MB are skipped.
 
+## Download
+
+Get `Copycat_<version>_aarch64.dmg` from the [latest release](https://github.com/OmerGeva/copycat/releases/latest). It runs on Macs with Apple silicon (M1 or later) and macOS 12 or later.
+
+1. Open the DMG and drag Copycat to Applications.
+2. Open Copycat. macOS will refuse the first time, because the app is not notarized by Apple.
+3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Copycat. You only do this once.
+4. Press ⇧⌘V. The first paste asks for Accessibility permission, and the first launch asks to store Copycat's key in your Keychain.
+
+The release page lists the DMG's SHA-256 checksum, so you can check your download with `shasum -a 256`.
+
 ## Install from source
 
 You need macOS 12 or later, Rust, and the Tauri command-line tool. There are no npm packages.
