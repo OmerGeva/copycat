@@ -1,5 +1,8 @@
-//! In-memory clipboard history. Nothing here ever touches the disk.
+//! The clipboard history. This module only keeps it in memory; `store.rs`
+//! saves it to disk, encrypted, and loads it back at launch.
 
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -22,6 +25,13 @@ pub struct Image {
 pub enum Content {
     Text(String),
     Image(Image),
+}
+
+/// Fingerprint used to spot the same image copied twice (in memory only).
+pub fn hash_bytes(bytes: &[u8]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    hasher.finish()
 }
 
 impl Content {
@@ -169,6 +179,19 @@ impl History {
         });
     }
 
+    /// Every entry, newest first, for saving.
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// Replaces the history with entries loaded from disk. New ids continue
+    /// after the highest one loaded, so an id never means two things.
+    pub fn restore(&mut self, entries: Vec<Entry>) {
+        self.next_id = entries.iter().map(|e| e.id).max().unwrap_or(0) + 1;
+        self.entries = entries;
+        self.drop_oldest_unpinned();
+    }
+
     pub fn views(&self) -> Vec<EntryView> {
         self.entries.iter().map(Entry::view).collect()
     }
@@ -287,6 +310,19 @@ mod tests {
         let v = &h.views()[0];
         assert_eq!(v.text.len(), VIEW_TEXT_LIMIT);
         assert_eq!(v.size, 5_000);
+    }
+
+    #[test]
+    fn restore_continues_ids_after_the_highest() {
+        let mut h = History::new(10, 2);
+        h.push(text("a"), None, 1);
+        h.push(text("b"), None, 2);
+        let saved = h.entries().to_vec();
+        let mut again = History::new(10, 2);
+        again.restore(saved);
+        again.push(text("c"), None, 3);
+        let ids: Vec<_> = again.views().into_iter().map(|e| e.id).collect();
+        assert_eq!(ids, [3, 2, 1]);
     }
 
     #[test]

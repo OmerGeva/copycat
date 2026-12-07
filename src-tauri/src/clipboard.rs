@@ -1,7 +1,5 @@
 //! Reads and writes the macOS pasteboard through AppKit directly.
 
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use objc2_app_kit::{
@@ -10,7 +8,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSData, NSString};
 
-use crate::history::{Content, Image, Source};
+use crate::history::{hash_bytes, Content, Image, Source};
 
 /// Pasteboard markers that mean "do not keep this" (see nspasteboard.org).
 /// 1Password, Bitwarden, Keychain and most password managers set one of
@@ -78,9 +76,7 @@ fn image_from(data: &NSData, uti: &str) -> Option<Image> {
         let rep = NSBitmapImageRep::imageRepWithData(data)?;
         (rep.pixelsWide().max(0) as u32, rep.pixelsHigh().max(0) as u32)
     };
-    let mut hasher = DefaultHasher::new();
-    bytes.hash(&mut hasher);
-    Some(Image { hash: hasher.finish(), bytes: Arc::new(bytes), uti: uti.to_string(), width, height })
+    Some(Image { hash: hash_bytes(&bytes), bytes: Arc::new(bytes), uti: uti.to_string(), width, height })
 }
 
 /// Puts content on the pasteboard and returns the new change count, so the

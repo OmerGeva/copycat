@@ -7,9 +7,11 @@ mod icons;
 mod panel;
 mod paste;
 mod screen;
+mod store;
 
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -40,6 +42,8 @@ const PREVIEW_WIDTH: f64 = 320.0;
 const SETTLE: Duration = Duration::from_millis(250);
 /// How often an open menu checks where the pointer is (~120 Hz).
 const FOLLOW_EVERY: Duration = Duration::from_millis(8);
+/// The history is written this long after the last change.
+const SAVE_AFTER: Duration = Duration::from_millis(500);
 
 /// Where things are on screen while the menu is open (logical points).
 struct Layout {
@@ -69,6 +73,10 @@ struct AppState {
     open_gen: AtomicU64,
     /// A pointer-follow move is already waiting on the main thread.
     follow_queued: AtomicBool,
+    /// The history on disk; `None` when the Keychain refused (nothing saved).
+    store: Arc<Mutex<Option<store::Store>>>,
+    /// Asks the saver thread to write the history soon.
+    save_soon: Mutex<Option<Sender<()>>>,
 }
 
 impl AppState {
@@ -83,9 +91,52 @@ struct Shown {
     can_paste: bool,
 }
 
+/// Every change to the history goes through here: the menu gets the new
+/// list, and the saver writes it to disk shortly after.
 fn publish(app: &AppHandle) {
-    let views = app.state::<AppState>().views();
-    let _ = app.emit_to(MENU, "history", views);
+    let state = app.state::<AppState>();
+    let _ = app.emit_to(MENU, "history", state.views());
+    let save_soon = state.save_soon.lock().unwrap().clone();
+    if let Some(tx) = save_soon {
+        let _ = tx.send(());
+    }
+}
+
+/// Writes the history now. Used by the saver thread and on Quit.
+fn save_now(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let entries = state.history.lock().unwrap().entries().to_vec();
+    let mut store = state.store.lock().unwrap();
+    if let Some(store) = store.as_mut() {
+        if let Err(e) = store.save(&entries) {
+            eprintln!("copycat: could not save the history: {e}");
+        }
+    }
+}
+
+/// Loads the saved history, then saves half a second after the last change,
+/// on its own thread so the menu never waits on the disk.
+fn start_store(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let Some(mut store) = store::Store::open(&app.config().identifier) else {
+        eprintln!("copycat: no Keychain key, so the history will not be saved");
+        return;
+    };
+    let loaded = store.load();
+    state.history.lock().unwrap().restore(loaded);
+    *state.store.lock().unwrap() = Some(store);
+
+    let (tx, rx) = channel::<()>();
+    *state.save_soon.lock().unwrap() = Some(tx);
+    let handle = app.clone();
+    thread::spawn(move || {
+        while rx.recv().is_ok() {
+            thread::sleep(SAVE_AFTER);
+            while rx.try_recv().is_ok() {} // fold a burst of changes into one write
+            save_now(&handle);
+        }
+    });
+    let _ = app.emit_to(MENU, "history", state.views());
 }
 
 // ---------- commands called by the panels (sync = main thread) ----------
@@ -416,6 +467,8 @@ fn main() {
             opened_at: Mutex::new(Instant::now()),
             open_gen: AtomicU64::new(0),
             follow_queued: AtomicBool::new(false),
+            store: Arc::new(Mutex::new(None)),
+            save_soon: Mutex::new(None),
         })
         .register_uri_scheme_protocol("copycat", |ctx, request| {
             asset_response(ctx.app_handle(), request.uri().path())
@@ -476,7 +529,10 @@ fn main() {
                         app.state::<AppState>().history.lock().unwrap().clear();
                         publish(app);
                     }
-                    "quit" => app.exit(0),
+                    "quit" => {
+                        save_now(app);
+                        app.exit(0)
+                    }
                     _ => {}
                 })
                 .build(app)?;
@@ -488,6 +544,7 @@ fn main() {
                 }
             })?;
 
+            start_store(app.handle());
             watch_clipboard(app.handle().clone());
             Ok(())
         })

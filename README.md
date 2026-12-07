@@ -54,7 +54,7 @@ Pinned copies stay at the top. They are not pushed out by new copies, and Clear 
 
 ## Privacy
 
-- **History is kept in memory.** Copycat does not save it to a file, and quitting clears it, pins included. Two display preferences are saved. macOS itself can swap any app's memory to disk.
+- **History is saved encrypted.** Text and images survive quitting and updates. They live in `~/Library/Application Support/io.github.omergeva.copycat/`, sealed with XChaCha20-Poly1305. The key is kept in your login Keychain, never in that folder. The folder is readable by your user only and left out of Time Machine. Deleting a copy, or Clear History, removes it from disk too.
 - **Marked secrets are skipped.** Copycat ignores copies an app has marked as [concealed, transient or auto-generated](https://nspasteboard.org), and anything copied while 1Password, Bitwarden, Passwords or Keychain Access is in front. A secret copied from anywhere else is kept like any other text.
 - **No network features.** Copycat has no accounts, updates or analytics. It is not sandboxed, so an outbound firewall is a sensible backstop.
 - **It keeps** 200 unpinned copies, of which up to 30 can be images. Images over 40 MB are skipped.
@@ -71,7 +71,7 @@ cargo install tauri-cli --version "^2" --locked
 ./scripts/install.sh
 ```
 
-The script builds Copycat, replaces `/Applications/Copycat.app`, and opens it. To paste for you, Copycat needs Accessibility permission, which macOS asks for the first time. Local builds are signed ad hoc, so macOS asks again after each rebuild.
+The script builds Copycat, replaces `/Applications/Copycat.app`, and opens it. To paste for you, Copycat needs Accessibility permission, which macOS asks for the first time. Local builds are signed ad hoc, so after each rebuild macOS asks again for Accessibility, and once for Copycat's Keychain key; choose Always Allow.
 
 ## Limits
 
