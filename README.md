@@ -76,7 +76,15 @@ Get `Copycat_<version>_aarch64.dmg` from the [latest release](https://github.com
    xattr -dr com.apple.quarantine /Applications/Copycat.app
    ```
 
-4. Press ⇧⌘V. The first paste asks for Accessibility permission.
+4. Press ⇧⌘V and paste something. macOS asks for Accessibility permission, which Copycat needs to paste for you. Turn Copycat on in **System Settings → Privacy & Security → Accessibility**. Depending on your macOS version, it may instead be under **Privacy & Security → Device control and data access → Accessibility**, or on macOS 12 under **System Preferences → Security & Privacy → Privacy → Accessibility**. Not the sidebar's own Accessibility page: that one is for vision and hearing settings.
+
+   This opens the right page on any version:
+
+   ```bash
+   open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+   ```
+
+   If Copycat isn't in the list, add it with **+** from Applications.
 
 **After an update**, macOS also asks whether the new version may use the key that encrypts your saved history. The question comes from macOS, not Copycat. Enter your Mac login password and choose **Always Allow**, and your history carries over. If you choose Deny, Copycat saves nothing and leaves your saved history as it is.
 
