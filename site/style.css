@@ -1232,13 +1232,16 @@ kbd {
    are in cqw so the whole picture scales with the window. */
 .showcase {
   position: relative;
-  padding: 88px 0 0;
+  margin-top: 40px;
+  padding: clamp(96px, 12vw, 180px) 0 0;
   overflow: hidden;
 }
 
 .showcase .band {
   position: absolute;
-  inset: 0 0 30% 0;
+  /* Ends just above the bottom of the screen, so only the chin and the base sit on
+     white. The laptop is about 0.56 of its width tall. */
+  inset: 0 0 calc(min(1240px, 94vw) * 0.08) 0;
   background: linear-gradient(to bottom, #fff 0%, rgba(255, 255, 255, 0) 45%),
     radial-gradient(60% 90% at 85% 25%, rgba(200, 238, 255, 0.95) 0%, transparent 60%),
     radial-gradient(55% 80% at 8% 85%, rgba(90, 150, 255, 0.85) 0%, transparent 65%),
