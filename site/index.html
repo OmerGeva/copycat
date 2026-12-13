@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copycat: clipboard history and screenshots for your Mac</title>
+<meta name="description" content="Copycat keeps what you copy and takes your screenshots. Free and open source, for macOS.">
+<meta property="og:title" content="Copycat">
+<meta property="og:description" content="Clipboard history and screenshots for your Mac. Free and open source.">
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+
+<!-- Icons, drawn once and used by name. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></symbol>
+    <symbol id="i-loupe" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21M8.5 11h5M11 8.5v5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-9 9"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-area" viewBox="0 0 24 24"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3M8 10h8M8 14h5"/></symbol>
+    <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6ZM12 13v7"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19l-4 1ZM14 7l3 3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/></symbol>
+    <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="m3 3 18 18M10.6 6.2A9 9 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-3 3.4M6.5 7.6A15 15 0 0 0 3 12s4 6 9 6a9 9 0 0 0 3.5-.7M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-offline" viewBox="0 0 24 24"><path d="m3 3 18 18M5 12.5a10 10 0 0 1 3-2M2 9a15 15 0 0 1 4-2.6M10 5.2A15 15 0 0 1 22 9M19 12.5a10 10 0 0 0-4.5-2.4M8.5 16a5 5 0 0 1 7 0M12 19.5v.1"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 3h6v4H9z"/></symbol>
+    <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M9 9V6.5A2.5 2.5 0 1 0 6.5 9H9Zm0 0h6M9 9v6m6-6V6.5A2.5 2.5 0 1 1 17.5 9H15Zm0 0v6m0 0h2.5a2.5 2.5 0 1 1-2.5 2.5V15Zm0 0H9m0 0v2.5A2.5 2.5 0 1 1 6.5 15H9Z"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11Z"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8 8 0 1 1 9.500 4 6.500 6.500 0 0 0 20 14.500Z"/></symbol>
+    <symbol id="i-step" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10.500 9.500 2-1.500V16"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4ZM5 17a3 3 0 0 1 3-3h11"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.2"/></symbol>
+    <symbol id="i-arrowtool" viewBox="0 0 24 24"><path d="M5 19 19 5M10 5h9v9"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M4 20h16M7 16l8-10 3 2.500-8 10-4 1z"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3v14h14M3 7h14v14"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .5C5.650.5.5 5.650.5 12c0 5.080 3.290 9.390 7.860 10.910.580.100.790-.250.790-.560v-2.020c-3.200.700-3.870-1.360-3.870-1.360-.520-1.330-1.280-1.690-1.280-1.690-1.040-.710.080-.700.080-.700 1.150.080 1.760 1.190 1.760 1.190 1.030 1.760 2.690 1.250 3.350.960.100-.750.400-1.250.730-1.540-2.550-.290-5.240-1.280-5.240-5.680 0-1.260.450-2.280 1.180-3.090-.120-.290-.510-1.460.110-3.040 0 0 .960-.310 3.160 1.180a10.900 10.900 0 0 1 5.760 0c2.200-1.490 3.160-1.180 3.160-1.180.620 1.580.230 2.750.110 3.040.740.810 1.180 1.830 1.180 3.090 0 4.410-2.690 5.380-5.250 5.670.410.360.780 1.060.780 2.140v3.170c0 .310.210.670.800.560A11.500 11.500 0 0 0 23.500 12C23.500 5.650 18.350.5 12 .5Z"/></symbol>
+  </defs>
+</svg>
+
+<header class="container top">
+  <a class="brand" href="#top"><img src="assets/icon.png" alt="">COPYCAT</a>
+  <nav class="nav">
+    <a href="#clipboard">Clipboard</a>
+    <a href="#screenshots">Screenshots</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#keys">Shortcuts</a>
+    <a class="gh" href="https://github.com/OmerGeva/copycat"><svg class="ic solid"><use href="#i-github"/></svg>GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<!-- ============ hero ============ -->
+<section class="hero container">
+  <div class="herowrap">
+    <div class="float tile t-blue f1"><svg class="ic"><use href="#i-clip"/></svg></div>
+    <div class="float tile t-teal f2"><svg class="ic"><use href="#i-pen"/></svg></div>
+    <div class="float tile t-violet f3"><svg class="ic"><use href="#i-scan"/></svg></div>
+    <div class="float f4"><svg class="ic"><use href="#i-clock"/></svg></div>
+    <div class="float f5"><svg class="ic"><use href="#i-move"/></svg></div>
+    <div class="float f6"><svg class="ic"><use href="#i-window"/></svg></div>
+    <div class="float f7"><svg class="ic"><use href="#i-cmd"/></svg></div>
+    <div class="float f8"><svg class="ic"><use href="#i-screen"/></svg></div>
+
+    <div class="stage w-blue">
+      <div class="menubar"><span>Copycat</span><span>Sun 13 Dec&nbsp;&nbsp;10:31</span></div>
+      <div class="pair">
+        <div class="menu">
+          <div class="q"><svg class="ic"><use href="#i-search"/></svg>Type to filter, @ for an app</div>
+          <div class="grp">Pinned</div>
+          <div class="row"><svg class="ic"><use href="#i-term"/></svg><span class="mono">ssh deploy@staging.example.com</span><em>⌘1</em></div>
+          <div class="grp">Recent</div>
+          <div class="row"><svg class="ic"><use href="#i-link"/></svg><span>developer.apple.com<i>/design/human-interface</i></span><em>⌘2</em></div>
+          <div class="row on"><svg class="ic"><use href="#i-code"/></svg><span class="mono">SELECT id, email FROM users WHERE</span><em>⌘3</em></div>
+          <div class="row"><svg class="ic"><use href="#i-image"/></svg><span>Image (512×512)</span><em>⌘4</em></div>
+          <div class="row"><b class="dot"></b><span>#FF8A3D</span><em>⌘5</em></div>
+          <div class="row"><svg class="ic"><use href="#i-text"/></svg><span>Thanks, Tuesday works for me. I'll bring the numbers.</span><em>⌘6</em></div>
+          <div class="foot"><span>Paste <b class="key">↵</b></span><span>Double-tap <b class="key">⌘</b> for shortcuts</span></div>
+        </div>
+        <div class="preview">
+          <div class="pane">
+            <div class="body mono">ssh deploy@staging.example.com</div>
+            <div class="meta"><span>Terminal · 2 days ago</span><span>⌘I details</span></div>
+          </div>
+          <div class="pane">
+            <div class="body"><div class="site">developer.apple.com</div><div class="path">/design/human-interface-guidelines</div></div>
+            <div class="meta"><span>Safari · 2 min ago</span><span>⌘I details</span></div>
+          </div>
+          <div class="pane on">
+            <div class="body pre mono">SELECT id, email
+FROM users
+WHERE created_at &gt; now() - interval '7 days'
+ORDER BY created_at DESC;</div>
+            <div class="meta"><span>Notes · 6 min ago</span><span>⌘I details</span></div>
+          </div>
+          <div class="pane">
+            <div class="body"><div class="pic"><div class="bars"><b style="height:40%"></b><b style="height:70%"></b><b style="height:55%"></b><b style="height:90%"></b><b style="height:65%"></b></div></div></div>
+            <div class="meta"><span>Safari · 9 min ago</span><span>⌘I details</span></div>
+          </div>
+          <div class="pane">
+            <div class="body"><div class="swatch"></div><div class="hex mono">#FF8A3D</div></div>
+            <div class="meta"><span>Google Chrome · 14 min ago</span><span>⌘I details</span></div>
+          </div>
+          <div class="pane">
+            <div class="body">Thanks, Tuesday works for me. I'll bring the numbers.</div>
+            <div class="meta"><span>Mail · 33 min ago</span><span>⌘I details</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <img class="appicon" src="assets/icon.png" alt="The Copycat icon: two cats, one behind the other">
+  </div>
+
+  <h1>Copycat</h1>
+  <p class="tagline">Everything you copy, one keystroke away.</p>
+  <p class="lede">Copycat keeps what you copy and takes your screenshots. Press <kbd>⇧⌘V</kbd>, pick a copy, and it pastes right where you were typing.</p>
+
+  <div class="cta">
+    <a class="btn dark" href="https://github.com/OmerGeva/copycat/releases/latest"><svg class="ic"><use href="#i-download"/></svg>Download for Mac</a>
+    <a class="btn light" href="https://github.com/OmerGeva/copycat"><svg class="ic solid"><use href="#i-github"/></svg>View on GitHub<span class="chip">Free</span></a>
+  </div>
+  <p class="fine">Free and open source. No account, no subscription.<br>Requires macOS 12 or later on a Mac with Apple silicon.</p>
+
+  <a class="news" href="https://github.com/OmerGeva/copycat/releases/tag/v0.2.0"><img src="assets/icon.png" alt="">New in 0.2: pin a screenshot above every window<svg class="ic"><use href="#i-arrow"/></svg></a>
+</section>
+
+<!-- ============ clipboard ============ -->
+<section id="clipboard" class="container rise">
+  <p class="eyebrow c-blue">Clipboard history</p>
+  <h2>See it before you paste it.</h2>
+  <p class="lede">Links show their site first, code keeps its shape, colours get a swatch and images are shown whole. You always know what a row holds before it lands.</p>
+
+  <div class="stage w-blue wide">
+    <div class="preview">
+      <div class="body"><div class="site">developer.apple.com</div><div class="path">/design/human-interface-guidelines</div></div>
+      <div class="meta"><span>Safari · 2 min ago</span><span>Link</span></div>
+    </div>
+    <div class="preview">
+      <div class="body pre mono">git rebase -i origin/main
+cargo test --release</div>
+      <div class="meta"><span>Terminal · 21 min ago</span><span>Code</span></div>
+    </div>
+    <div class="preview">
+      <div class="body"><div class="swatch"></div><div class="hex mono">#FF8A3D</div></div>
+      <div class="meta"><span>Chrome · 14 min ago</span><span>Colour</span></div>
+    </div>
+    <div class="preview">
+      <div class="body"><div class="pic"><div class="bars"><b style="height:40%"></b><b style="height:70%"></b><b style="height:55%"></b><b style="height:90%"></b><b style="height:65%"></b></div></div></div>
+      <div class="meta"><span>Safari · 9 min ago</span><span>1240 × 860</span></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card split">
+      <div class="txt">
+        <h3>It stays out of your way</h3>
+        <p>The menu opens beside the pointer and never covers it.</p>
+        <p>It takes the keyboard without becoming the active app, so the field you were typing in keeps its place.</p>
+      </div>
+      <div class="art">
+        <div class="menu">
+          <div class="q"><svg class="ic"><use href="#i-search"/></svg>Type to filter, @ for an app</div>
+          <div class="grp">Recent</div>
+          <div class="row on"><svg class="ic"><use href="#i-term"/></svg><span class="mono">docker compose up -d</span><em>⌘1</em></div>
+          <div class="row"><svg class="ic"><use href="#i-text"/></svg><span>Call the dentist before noon</span><em>⌘2</em></div>
+          <div class="row"><svg class="ic"><use href="#i-link"/></svg><span>example.com<i>/login</i></span><em>⌘3</em></div>
+          <div class="row"><svg class="ic"><use href="#i-text"/></svg><span>The meeting moved to 15:30</span><em>⌘4</em></div>
+        </div>
+      </div>
+    </div>
+    <div class="card split">
+      <div class="txt">
+        <h3>Search one app</h3>
+        <p>Type <kbd>@</kbd> to choose an app, then keep typing to search only what you copied there.</p>
+        <p><kbd>⌘G</kbd> groups everything by the app it came from.</p>
+      </div>
+      <div class="art">
+        <div class="menu">
+          <div class="q"><svg class="ic"><use href="#i-search"/></svg><span class="filter">Google Chrome</span><b>login</b></div>
+          <div class="row on"><svg class="ic"><use href="#i-link"/></svg><span>docs.example.com<i>/login?next=/billing</i></span><em>⌘1</em></div>
+          <div class="row"><svg class="ic"><use href="#i-link"/></svg><span>example.com<i>/login</i></span><em>⌘2</em></div>
+          <div class="foot"><span>Paste <b class="key">↵</b></span><span>2 of 3</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ screenshots ============ -->
+<section id="screenshots" class="container rise">
+  <p class="eyebrow c-violet">Screenshots</p>
+  <h2>Capture, mark up, pin, share.</h2>
+  <p class="lede">Press <kbd>⇧⌘4</kbd> and a capture bar is over your screen at once. Whatever you take lands in a corner thumbnail you can copy, edit, pin or drag straight into another app.</p>
+
+  <div class="strip">
+    <div class="tile t-blue"><svg class="ic"><use href="#i-area"/></svg></div>
+    <div class="tile t-teal"><svg class="ic"><use href="#i-scan"/></svg></div>
+    <div class="tile t-violet"><svg class="ic"><use href="#i-pen"/></svg></div>
+    <div class="tile t-amber"><svg class="ic"><use href="#i-pin"/></svg></div>
+    <div class="tile t-red"><svg class="ic"><use href="#i-layers"/></svg></div>
+  </div>
+
+  <!-- One tall picture on the right; the four descriptions scroll past it on the left. -->
+  <div class="tour">
+    <div class="steps">
+      <div class="txt t1 rise">
+        <div class="tile t-blue"><svg class="ic"><use href="#i-area"/></svg></div>
+        <h3>Capture</h3>
+        <p>Drag an area, click a window, or take the whole screen. A magnifier shows the exact pixel under the pointer while you drag.</p>
+        <p>The last 10 screenshots are kept, apart from your clipboard history.</p>
+      </div>
+      <div class="txt t2 rise">
+        <div class="tile t-teal"><svg class="ic"><use href="#i-scan"/></svg></div>
+        <h3>Text</h3>
+        <p>Press <kbd>⇧⌘2</kbd> and drag over any text on screen. It is on your clipboard and in your history a moment later.</p>
+        <p>A QR code gives you what it holds. The reading is done on your Mac, by macOS.</p>
+      </div>
+      <div class="txt t3 rise">
+        <div class="tile t-amber"><svg class="ic"><use href="#i-pin"/></svg></div>
+        <h3>Pin</h3>
+        <p>A pinned screenshot floats above every window at its real size, so the thing you are copying from stays in view.</p>
+        <p>Drag it to move it, drag an edge to resize it, and press <kbd>1</kbd> to <kbd>9</kbd> to make it see-through.</p>
+      </div>
+      <div class="txt t4 rise">
+        <div class="tile t-violet"><svg class="ic"><use href="#i-pen"/></svg></div>
+        <h3>Edit</h3>
+        <p>Arrows, boxes, text, highlighter, numbered steps, pixelate, spotlight and crop. Every mark stays editable until you finish.</p>
+        <p>A background sets the screenshot on a gradient with padding, rounded corners and a shadow, ready to share.</p>
+      </div>
+    </div>
+
+    <div class="stage tall w-blue">
+      <div class="track">
+      <div class="slot s1 scene s-capture">
+        <div class="backwin"><div class="selbox"><span class="size">1240 × 860</span></div></div>
+        <div class="capbar">
+          <span class="on"><svg class="ic"><use href="#i-area"/></svg>Area</span>
+          <span><svg class="ic"><use href="#i-window"/></svg>Window</span>
+          <span><svg class="ic"><use href="#i-screen"/></svg>Screen</span>
+          <span><svg class="ic"><use href="#i-scan"/></svg>Text</span>
+        </div>
+      </div>
+      <div class="slot s2 scene s-text">
+        <div class="backwin"><div class="selbox"><div class="scan"><mark>Release notes for Thursday.</mark><br><mark>Send the checksum with the download link,</mark><br><mark>then post the changes in the channel.</mark></div></div></div>
+        <div class="textcard">
+          <small><svg class="ic"><use href="#i-clip"/></svg>Copied text</small>
+          <p>Release notes for Thursday. Send the checksum with the download link, then post…</p>
+        </div>
+      </div>
+      <div class="slot s3 scene s-pin">
+        <div class="backwin"></div>
+        <div class="pin">
+          <div class="pic"><div class="bars"><b style="height:45%"></b><b style="height:80%"></b><b style="height:60%"></b><b style="height:95%"></b><b style="height:70%"></b><b style="height:50%"></b></div></div>
+          <span class="badge"><svg class="ic"><use href="#i-pin"/></svg></span>
+        </div>
+      </div>
+      <div class="slot s4 s-edit">
+        <div class="win">
+          <div class="toolbar">
+            <div class="lights"><i></i><i></i><i></i></div>
+            <div class="tools">
+              <span class="on"><svg class="ic"><use href="#i-arrowtool"/></svg></span>
+              <span><svg class="ic"><use href="#i-box"/></svg></span>
+              <span><svg class="ic"><use href="#i-type"/></svg></span>
+              <span><svg class="ic"><use href="#i-mark"/></svg></span>
+              <span><svg class="ic"><use href="#i-step"/></svg></span>
+              <span><svg class="ic"><use href="#i-crop"/></svg></span>
+              <span><svg class="ic"><use href="#i-layers"/></svg></span>
+            </div>
+            <div class="done">Done</div>
+          </div>
+          <div class="canvas">
+            <div class="pic"><div class="bars"><b style="height:45%"></b><b style="height:80%"></b><b style="height:60%"></b><b style="height:95%"></b><b style="height:70%"></b></div></div>
+            <svg viewBox="0 0 400 240" preserveAspectRatio="none" fill="none" stroke="#ff3b30" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="222" y="118" width="150" height="104" rx="8"/>
+              <path d="M120 60 212 122M212 122l-8-24M212 122l-25-2"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ privacy ============ -->
+<section id="privacy" class="container rise">
+  <p class="eyebrow c-red">Privacy</p>
+  <h2>Yours, and only yours.</h2>
+
+  <div class="grid2" style="margin-top:64px">
+    <div class="card tint blue">
+      <div class="tile t-blue"><svg class="ic"><use href="#i-lock"/></svg></div>
+      <p>Your history is saved encrypted, and the key lives in your login Keychain, never beside the data.</p>
+      <small>Sealed with XChaCha20-Poly1305</small>
+    </div>
+    <div class="card tint green">
+      <div class="tile t-green"><svg class="ic"><use href="#i-offline"/></svg></div>
+      <p>Copycat has no network features. No account, no analytics, no update checks.</p>
+      <small>Text in a screenshot is read on your Mac</small>
+    </div>
+  </div>
+
+  <div class="card rowcard">
+    <div class="tiles">
+      <div class="tile t-ink"><svg class="ic"><use href="#i-key"/></svg></div>
+      <div class="tile t-red"><svg class="ic"><use href="#i-eyeoff"/></svg></div>
+    </div>
+    <p>Copies an app marks as secret are skipped, and so is anything copied while 1Password, Bitwarden, Passwords or Keychain Access is in front. Deleting a copy removes it from disk too.</p>
+  </div>
+</section>
+
+<!-- ============ keyboard ============ -->
+<section id="keys" class="container rise">
+  <p class="eyebrow c-grey">Keyboard shortcuts</p>
+  <h2>Hands on the keys.</h2>
+  <p class="lede">Open it, find it and paste it without reaching for the mouse. Double-tap <kbd>⌘</kbd> in the menu to see every shortcut.</p>
+
+  <div class="kbwrap">
+    <div class="kb" aria-hidden="true">
+      <div><i>`</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i><i>0</i><i>-</i><i>=</i><i class="w2">⌫</i></div>
+      <div><i class="w15">⇥</i><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i><i>Y</i><i>U</i><i>I</i><i>O</i><i>P</i><i>[</i><i>]</i><i class="w15">\</i></div>
+      <div><i class="w2">⇪</i><i>A</i><i>S</i><i>D</i><i>F</i><i>G</i><i>H</i><i>J</i><i>K</i><i>L</i><i>;</i><i>'</i><i class="w2">↵</i></div>
+      <div><i class="w25 hit">⇧</i><i>Z</i><i>X</i><i>C</i><i class="hit">V</i><i>B</i><i>N</i><i>M</i><i>,</i><i>.</i><i>/</i><i class="w25">⇧</i></div>
+      <div><i>fn</i><i>⌃</i><i>⌥</i><i class="w15 hit">⌘</i><i class="sp"></i><i class="w15">⌘</i><i>⌥</i><i>←</i><i>↕</i><i>→</i></div>
+    </div>
+    <div class="menu">
+      <div class="q"><svg class="ic"><use href="#i-search"/></svg>Type to filter, @ for an app</div>
+      <div class="grp">Recent</div>
+      <div class="row on"><svg class="ic"><use href="#i-term"/></svg><span class="mono">cargo test --release</span><em>⌘1</em></div>
+      <div class="row"><svg class="ic"><use href="#i-link"/></svg><span>example.com<i>/login</i></span><em>⌘2</em></div>
+      <div class="row"><b class="dot"></b><span>#FF8A3D</span><em>⌘3</em></div>
+      <div class="foot"><span>Paste <b class="key">↵</b></span><span></span></div>
+    </div>
+  </div>
+
+  <div class="keys">
+    <div>Open Copycat<kbd>⇧⌘V</kbd></div>
+    <div>Take a screenshot<kbd>⇧⌘4</kbd></div>
+    <div>Copy text from the screen<kbd>⇧⌘2</kbd></div>
+    <div>Paste a row<kbd>⌘1–9</kbd></div>
+    <div>Group by app<kbd>⌘G</kbd></div>
+    <div>Pin or unpin<kbd>⌘P</kbd></div>
+    <div>Open the Library<kbd>⌘L</kbd></div>
+    <div>Delete<kbd>⌘⌫</kbd></div>
+  </div>
+</section>
+
+<!-- ============ feature list ============ -->
+<section class="container rise">
+  <p class="eyebrow c-orange">Feature list</p>
+  <h2>And all the small things.</h2>
+
+  <div class="bento">
+    <div class="card big">
+      <div class="txt">
+        <p><b>Everything in one window.</b>The Library holds your clipboard history by kind, your screenshots and your pins. Open it with ⌘L from the menu.</p>
+      </div>
+      <img src="assets/library.png" alt="The Library window, with the clipboard history on the left and one copy selected">
+    </div>
+    <div class="card"><p><b>Pins stay put.</b>Pinned copies sit at the top and are never pushed out by new ones.</p><div class="tile t-amber"><svg class="ic"><use href="#i-pin"/></svg></div></div>
+    <div class="card"><p><b>Drag it anywhere.</b>Drop the thumbnail into Slack, Mail, Finder or any other app.</p><div class="tile t-blue"><svg class="ic"><use href="#i-move"/></svg></div></div>
+    <div class="card"><p><b>Grouped by app.</b>See your copies by where they came from, most recent app first.</p><div class="tile t-violet"><svg class="ic"><use href="#i-apps"/></svg></div></div>
+    <div class="card"><p><b>Colours get a swatch.</b>Copy a hex code and see the colour itself.</p><div class="tile t-red"><svg class="ic"><use href="#i-drop"/></svg></div></div>
+    <div class="card"><p><b>Light and dark.</b>Follow the system's appearance, or pick one.</p><div class="tile t-ink"><svg class="ic"><use href="#i-moon"/></svg></div></div>
+    <div class="card"><p><b>QR codes.</b>Capture one as text and get what it holds.</p><div class="tile t-white"><svg class="ic"><use href="#i-qr"/></svg></div></div>
+    <div class="card"><p><b>Pixel-exact.</b>A magnifier follows the pointer while you drag an area.</p><div class="tile t-teal"><svg class="ic"><use href="#i-loupe"/></svg></div></div>
+    <div class="card"><p><b>It remembers.</b>200 copies and your last 10 screenshots survive quitting and updates.</p><div class="tile t-green"><svg class="ic"><use href="#i-clock"/></svg></div></div>
+  </div>
+</section>
+
+<!-- ============ design ============ -->
+<section class="container rise">
+  <p class="eyebrow c-slate">Design</p>
+  <h2>Made for the Mac.</h2>
+
+  <div class="gallery">
+    <div class="stage w-mist half">
+      <div class="pair">
+        <div class="menu">
+          <div class="q"><svg class="ic"><use href="#i-search"/></svg>Type to filter, @ for an app</div>
+          <div class="grp">Recent</div>
+          <div class="row"><svg class="ic"><use href="#i-link"/></svg><span>developer.apple.com<i>/design</i></span><em>⌘1</em></div>
+          <div class="row on"><b class="dot"></b><span>#FF8A3D</span><em>⌘2</em></div>
+          <div class="row"><svg class="ic"><use href="#i-term"/></svg><span class="mono">git rebase -i origin/main</span><em>⌘3</em></div>
+          <div class="row"><svg class="ic"><use href="#i-image"/></svg><span>Image (512×512)</span><em>⌘4</em></div>
+          <div class="foot"><span>Paste <b class="key">↵</b></span><span>Double-tap <b class="key">⌘</b> for shortcuts</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="stage w-deep half">
+      <div class="pair">
+        <div class="menu dark">
+          <div class="q"><svg class="ic"><use href="#i-search"/></svg>Type to filter, @ for an app</div>
+          <div class="grp">Pinned</div>
+          <div class="row"><svg class="ic"><use href="#i-term"/></svg><span class="mono">ssh deploy@staging.example.com</span><em>⌘1</em></div>
+          <div class="grp">Recent</div>
+          <div class="row on"><svg class="ic"><use href="#i-code"/></svg><span class="mono">SELECT id, email FROM users</span><em>⌘2</em></div>
+          <div class="row"><svg class="ic"><use href="#i-text"/></svg><span>Call the dentist before noon</span><em>⌘3</em></div>
+          <div class="foot"><span>Paste <b class="key">↵</b></span><span>Double-tap <b class="key">⌘</b> for shortcuts</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="stage w-teal">
+      <div class="thumb">
+        <div class="pic"><div class="bars"><b style="height:45%"></b><b style="height:80%"></b><b style="height:60%"></b><b style="height:95%"></b></div></div>
+        <div class="acts"><span class="glassbtn">Copy</span><span class="glassbtn">Edit</span><span class="glassbtn">Pin</span></div>
+      </div>
+    </div>
+    <div class="stage w-dusk">
+      <div class="capbar">
+        <span><svg class="ic"><use href="#i-area"/></svg>Area</span>
+        <span class="on"><svg class="ic"><use href="#i-window"/></svg>Window</span>
+        <span><svg class="ic"><use href="#i-screen"/></svg>Screen</span>
+        <span><svg class="ic"><use href="#i-scan"/></svg>Text</span>
+      </div>
+    </div>
+    <div class="stage w-violet">
+      <div class="textcard">
+        <small><svg class="ic"><use href="#i-clip"/></svg>Copied text</small>
+        <p>Release notes for Thursday. Send the checksum with the download link…</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="cta" style="margin-top:72px">
+    <a class="btn dark" href="https://github.com/OmerGeva/copycat/releases/latest"><svg class="ic"><use href="#i-download"/></svg>Download for Mac</a>
+    <a class="btn light" href="https://github.com/OmerGeva/copycat"><svg class="ic solid"><use href="#i-github"/></svg>View on GitHub<span class="chip">Free</span></a>
+  </div>
+  <p class="fine">Free and open source. No account, no subscription.<br>Requires macOS 12 or later on a Mac with Apple silicon.</p>
+</section>
+
+<!-- ============ open source ============ -->
+<section class="container rise">
+  <p class="eyebrow c-green">Open source</p>
+  <h2>Free, and open to read.</h2>
+  <p class="lede">Copycat is a one-person project under the MIT license. Read the code, build it yourself, or tell me what is broken.</p>
+
+  <div class="help">
+    <div class="card">
+      <div class="tile t-ink"><svg class="ic solid"><use href="#i-github"/></svg></div>
+      <h3>Source</h3>
+      <p>Rust and plain HTML, CSS and JavaScript. No npm packages, nothing hidden.</p>
+      <a href="https://github.com/OmerGeva/copycat">View on GitHub<svg class="ic"><use href="#i-out"/></svg></a>
+    </div>
+    <div class="card">
+      <div class="tile t-blue"><svg class="ic"><use href="#i-book"/></svg></div>
+      <h3>First launch</h3>
+      <p>Copycat is not notarized by Apple, so macOS asks you to confirm it once. The guide shows the steps.</p>
+      <a href="https://github.com/OmerGeva/copycat#download">Read the guide<svg class="ic"><use href="#i-out"/></svg></a>
+    </div>
+    <div class="card">
+      <div class="tile t-green"><svg class="ic"><use href="#i-alert"/></svg></div>
+      <h3>Something wrong?</h3>
+      <p>Found a bug, or missing something you would use every day? Open an issue.</p>
+      <a href="https://github.com/OmerGeva/copycat/issues">Open an issue<svg class="ic"><use href="#i-out"/></svg></a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="container">
+  <p class="legal">Copycat is an independent project and is not affiliated with Apple. Mac and macOS are trademarks of Apple Inc. Other product names belong to their owners.</p>
+  <div class="made">
+    <div><img src="assets/icon.png" alt="">Made by Omer Geva. Free and open source under the MIT license.</div>
+    <a href="https://github.com/OmerGeva/copycat" aria-label="Copycat on GitHub"><svg class="ic solid"><use href="#i-github"/></svg></a>
+  </div>
+</footer>
+
+<script>
+  // Fade sections up as they scroll into view. Without this script nothing is hidden.
+  const seen = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("in");
+        seen.unobserve(entry.target);
+      }
+    }
+  }, { rootMargin: "0px 0px -10% 0px" });
+  document.querySelectorAll(".rise").forEach((el) => seen.observe(el));
+
+  // Links to a section glide there, and stop the moment the reader scrolls for themselves.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let gliding = 0;
+  const glide = (to) => {
+    const from = scrollY;
+    const ms = Math.min(1200, 550 + Math.abs(to - from) / 8);
+    const started = performance.now();
+    const run = ++gliding;
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const frame = (now) => {
+      if (run !== gliding) return;
+      const t = Math.min(1, (now - started) / ms);
+      scrollTo(0, from + (to - from) * ease(t));
+      if (t < 1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  };
+  for (const kind of ["wheel", "touchstart", "keydown"]) {
+    addEventListener(kind, () => gliding++, { passive: true });
+  }
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    const target = link && document.querySelector(link.getAttribute("href"));
+    if (!target) return;
+    event.preventDefault();
+    // Stop a little above the section's first line, inside its own top spacing.
+    const gap = Math.max(0, parseFloat(getComputedStyle(target).paddingTop) - 56);
+    const top = target.id === "top" ? 0 : target.offsetTop + gap;
+    history.pushState(null, "", link.getAttribute("href"));
+    if (still) scrollTo(0, top);
+    else glide(top);
+  });
+
+  // Screenshots: the blue frame stays pinned while the scenes slide through it,
+  // so the scene in view always matches the description beside it.
+  const tour = document.querySelector(".tour");
+  const frame = tour.querySelector(".stage.tall");
+  const track = tour.querySelector(".track");
+  const steps = tour.querySelectorAll(".steps .txt").length;
+  const slide = () => {
+    if (getComputedStyle(frame).position !== "sticky") {
+      track.style.transform = "";
+      return;
+    }
+    const step = frame.clientHeight;
+    const first = tour.querySelector(".steps .txt").getBoundingClientRect();
+    // 0 while the first description is centred in the window, 1 at the second, and so on.
+    const at = (innerHeight / 2 - (first.top + step / 2)) / step;
+    const clamped = Math.max(0, Math.min(steps - 1, at));
+    track.style.transform = `translateY(${-clamped * step}px)`;
+  };
+  addEventListener("scroll", () => requestAnimationFrame(slide), { passive: true });
+  addEventListener("resize", slide);
+  slide();
+
+  // The hero: the selection steps down the history and the preview follows it,
+  // as it does in the app when you press the down arrow.
+  const rows = [...document.querySelectorAll(".hero .menu .row")];
+  const panes = [...document.querySelectorAll(".hero .preview .pane")];
+  let at = rows.findIndex((row) => row.classList.contains("on"));
+  const select = (next) => {
+    at = next;
+    rows.forEach((row, i) => row.classList.toggle("on", i === at));
+    panes.forEach((pane, i) => pane.classList.toggle("on", i === at));
+  };
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    setInterval(() => {
+      if (!document.hidden) select((at + 1) % rows.length);
+    }, 2200);
+  }
+</script>
+</body>
+</html>
