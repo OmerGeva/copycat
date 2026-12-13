@@ -401,6 +401,23 @@ function buildPrefs() {
   field.append(label, seg);
   group.append(field);
   form.append(el("h2", "", "Appearance"), group);
+
+  // About: the version in use, and a way to the newest one. Copycat makes no network
+  // requests, so this opens the latest release on GitHub in the browser.
+  const about = el("div", "group");
+  const version = el("div", "field");
+  const name = el("div", "", data.version ? `Copycat ${data.version}` : "Copycat");
+  name.append(el("div", "hint", "New versions are published on GitHub."));
+  const download = button("Download Latest Version", "btn", "Opens the latest release in your browser", async () => {
+    try {
+      await invoke("open_releases");
+    } catch (err) {
+      flash(String(err));
+    }
+  });
+  version.append(name, download);
+  about.append(version);
+  form.append(el("h2", "", "About"), about);
   page.append(form);
   viewEl.append(page);
 }

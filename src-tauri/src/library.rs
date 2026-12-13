@@ -14,6 +14,10 @@ use crate::{clipboard, publish, shots, AppState};
 
 pub const LIBRARY: &str = "library";
 
+/// Where new versions are published. Copycat never downloads anything itself:
+/// Preferences opens this page in the browser.
+const RELEASES: &str = "https://github.com/OmerGeva/copycat/releases/latest";
+
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
 #[serde(default)]
 pub struct Prefs {
@@ -71,6 +75,7 @@ pub struct LibraryData {
     clips: Vec<EntryView>,
     shots: Vec<EntryView>,
     prefs: Prefs,
+    version: String,
 }
 
 pub(crate) fn data(app: &AppHandle) -> LibraryData {
@@ -78,6 +83,7 @@ pub(crate) fn data(app: &AppHandle) -> LibraryData {
         clips: app.state::<AppState>().views(),
         shots: shots::views(app),
         prefs: app.state::<Library>().prefs.lock().unwrap().clone(),
+        version: app.package_info().version.to_string(),
     }
 }
 
@@ -169,6 +175,19 @@ pub fn set_theme(theme: String, app: AppHandle, lib: State<Library>) -> Result<(
     }
     let json = serde_json::to_vec_pretty(&prefs).map_err(|e| e.to_string())?;
     std::fs::write(path, json).map_err(|e| format!("Could not save preferences: {e}"))
+}
+
+/// Opens the latest release on GitHub in the default browser.
+#[tauri::command]
+pub fn open_releases() -> Result<(), String> {
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSString, NSURL};
+    let url = NSURL::URLWithString(&NSString::from_str(RELEASES)).ok_or("The releases address is not valid.")?;
+    if NSWorkspace::sharedWorkspace().openURL(&url) {
+        Ok(())
+    } else {
+        Err("Could not open the releases page.".into())
+    }
 }
 
 #[cfg(test)]

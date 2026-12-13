@@ -46,7 +46,7 @@ Type `@` to choose an app, then keep typing to search inside it.
 
 ### Library
 
-⌘L in the menu, or **Library…** in the menu bar, opens a window with everything Copycat keeps: your clipboard history by kind, your screenshots, and your pins. Preferences there switch between light, dark and the system's appearance.
+⌘L in the menu, or **Library…** in the menu bar, opens a window with everything Copycat keeps: your clipboard history by kind, your screenshots, and your pins. Preferences there switch between light, dark and the system's appearance, show which version you have, and open the latest release on GitHub in your browser.
 
 ![The Library window with the clipboard history and one copy selected](docs/screenshots/library.png)
 
@@ -77,7 +77,7 @@ Pinned copies stay at the top. They are not pushed out by new copies, and Clear 
 
 - **History is saved encrypted.** Text, images and screenshots survive quitting and updates. They live in `~/Library/Application Support/io.github.omergeva.copycat/`, sealed with XChaCha20-Poly1305. The key is kept in your login Keychain, never in that folder. The folder is readable by your user only and left out of Time Machine. Deleting a copy, or Clear History, removes it from disk too.
 - **Marked secrets are skipped.** Copycat ignores copies an app has marked as [concealed, transient or auto-generated](https://nspasteboard.org), and anything copied while 1Password, Bitwarden, Passwords or Keychain Access is in front. A secret copied from anywhere else is kept like any other text.
-- **No network features.** Copycat has no accounts, updates or analytics. Text in a screenshot is read on your Mac. It is not sandboxed, so an outbound firewall is a sensible backstop.
+- **No network features.** Copycat has no accounts, update checks or analytics; Preferences only opens the releases page in your browser. Text in a screenshot is read on your Mac. It is not sandboxed, so an outbound firewall is a sensible backstop.
 - **It keeps** 200 unpinned copies, of which up to 30 can be images, and the last 10 screenshots. Images over 40 MB are skipped.
 
 ## Download

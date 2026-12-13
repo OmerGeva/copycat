@@ -623,6 +623,7 @@ fn main() {
             library::take_screenshot,
             library::copy_entry,
             library::set_theme,
+            library::open_releases,
             shots::remove_shot,
             shots::capture_area,
             shots::capture_text,
