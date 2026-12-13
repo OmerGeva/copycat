@@ -555,20 +555,55 @@ cargo test --release</div>
   addEventListener("resize", slide);
   slide();
 
-  // The hero: the selection steps down the history and the preview follows it,
-  // as it does in the app when you press the down arrow.
-  const rows = [...document.querySelectorAll(".hero .menu .row")];
+  // The hero: the selection walks down the history and back up, as it does in the app
+  // with the arrow keys. One highlight glides between the rows, and the copied item's
+  // preview rolls: moving down, the old one leaves upward and the new one rises from
+  // below; moving up, the reverse.
+  const menu = document.querySelector(".hero .menu");
+  const rows = [...menu.querySelectorAll(".row")];
   const panes = [...document.querySelectorAll(".hero .preview .pane")];
   let at = rows.findIndex((row) => row.classList.contains("on"));
-  const select = (next) => {
-    at = next;
-    rows.forEach((row, i) => row.classList.toggle("on", i === at));
-    panes.forEach((pane, i) => pane.classList.toggle("on", i === at));
+  let way = 1;
+
+  const glow = document.createElement("div");
+  glow.className = "glow";
+  menu.prepend(glow);
+  menu.classList.add("gliding");
+  const place = () => {
+    const row = rows[at];
+    glow.style.top = `${row.offsetTop}px`;
+    glow.style.left = `${row.offsetLeft}px`;
+    glow.style.width = `${row.offsetWidth}px`;
+    glow.style.height = `${row.offsetHeight}px`;
   };
+  place();
+  addEventListener("resize", place);
+
+  const shift = "35%";
+  const select = (next) => {
+    const down = next > at;
+    const leaving = panes[at];
+    const coming = panes[next];
+    leaving.classList.remove("on");
+    leaving.style.translate = `0 ${down ? "-" : ""}${shift}`;
+    // Put the new preview on the side it comes from, without animating that jump.
+    coming.style.transition = "none";
+    coming.style.translate = `0 ${down ? "" : "-"}${shift}`;
+    coming.getBoundingClientRect();
+    coming.style.transition = "";
+    coming.style.translate = "";
+    coming.classList.add("on");
+    rows.forEach((row, i) => row.classList.toggle("on", i === next));
+    at = next;
+    place();
+  };
+
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     setInterval(() => {
-      if (!document.hidden) select((at + 1) % rows.length);
-    }, 2200);
+      if (document.hidden) return;
+      if (at + way < 0 || at + way >= rows.length) way = -way;
+      select(at + way);
+    }, 2000);
   }
 </script>
 </body>

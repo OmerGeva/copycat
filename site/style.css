@@ -1492,12 +1492,53 @@ footer {
   margin-top: 7em;
 }
 
+/* The hero's previews share one cell, so the card keeps the height of the tallest.
+   Only the selected one shows; the script slides them in and out. */
+.hero .preview {
+  display: grid;
+  overflow: hidden;
+}
+
+/* The previews slide a third of the card's height: the old one leaves toward the
+   top (or bottom) and fades quickly; the new one arrives from the other side and
+   fades in a beat later, so the two never sit fully on top of each other. */
 .preview .pane {
-  display: none;
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  translate: 0 35%;
+  transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.22s ease;
+}
+
+.preview .pane .meta {
+  margin-top: auto;
 }
 
 .preview .pane.on {
-  display: block;
+  opacity: 1;
+  translate: 0 0;
+  transition: translate 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s ease 0.1s;
+}
+
+/* The menu's highlight, moved from row to row by the script. */
+.menu.gliding {
+  position: relative;
+}
+
+.menu .glow {
+  position: absolute;
+  border-radius: 0.55em;
+  background: rgba(0, 0, 0, 0.075);
+  transition: top 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.menu.gliding .row.on {
+  background: none;
+}
+
+.menu.gliding .row {
+  position: relative;
 }
 
 @media (max-width: 1180px) {
@@ -1519,9 +1560,6 @@ footer {
     from { opacity: 0; translate: 0 14px; scale: 0.97; }
   }
 
-  @keyframes swap {
-    from { opacity: 0; translate: 0 4px; }
-  }
 
   .float { animation: bob 7s ease-in-out infinite; }
   .f2, .f6 { animation-duration: 8.5s; animation-delay: -2s; }
@@ -1537,7 +1575,6 @@ footer {
   .hero .pair .preview { animation: arrive 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s backwards; }
   .hero .appicon { animation: arrive 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.45s backwards; }
 
-  .preview .pane.on { animation: swap 0.22s ease-out; }
   .hero .menu .row { transition: background 0.12s; }
 }
 
@@ -1662,4 +1699,11 @@ footer {
   .t2 { order: 3; } .s2 { order: 4; }
   .t3 { order: 5; } .s3 { order: 6; }
   .t4 { order: 7; } .s4 { order: 8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview .pane,
+  .menu .glow {
+    transition: none;
+  }
 }
