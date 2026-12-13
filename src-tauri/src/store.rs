@@ -13,7 +13,8 @@ use std::fs;
 use std::io::Write;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
@@ -43,6 +44,8 @@ struct SavedEntry {
     copied_at: u64,
     times_copied: u32,
     pinned: bool,
+    #[serde(default)]
+    screenshot: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -64,7 +67,15 @@ impl Store {
     /// key the first time. `None` when the Keychain refuses: then nothing is
     /// saved, and nothing on disk is touched.
     pub fn open(bundle_id: &str) -> Option<Store> {
-        let dir = dirs_home()?.join("Library/Application Support").join(bundle_id);
+        Store::open_in(bundle_id, "")
+    }
+
+    /// Like `open`, in a subfolder (screenshots are kept apart from copies).
+    pub fn open_in(bundle_id: &str, sub: &str) -> Option<Store> {
+        let mut dir = dirs_home()?.join("Library/Application Support").join(bundle_id);
+        if !sub.is_empty() {
+            dir = dir.join(sub);
+        }
         let key = keychain_key()?;
         Some(Store::with_key(dir, &key))
     }
@@ -152,6 +163,7 @@ impl Store {
             copied_at: e.copied_at,
             times_copied: e.times_copied,
             pinned: e.pinned,
+            screenshot: e.screenshot,
         })
     }
 
@@ -181,6 +193,7 @@ impl Store {
                 copied_at: e.copied_at,
                 times_copied: e.times_copied,
                 pinned: e.pinned,
+                screenshot: e.screenshot,
             });
         }
         let plain = serde_json::to_vec(&Saved { format: FORMAT, entries: saved })?;
@@ -215,8 +228,25 @@ fn dirs_home() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from)
 }
 
+/// The key and how long the Keychain took to hand it over. Asked once per
+/// run: each read can take seconds, and both stores use the same key.
+static KEY: OnceLock<(Option<[u8; 32]>, Duration)> = OnceLock::new();
+
 /// The history key from the login Keychain, created on first use.
 fn keychain_key() -> Option<[u8; 32]> {
+    KEY.get_or_init(|| {
+        let t = Instant::now();
+        (read_keychain_key(), t.elapsed())
+    })
+    .0
+}
+
+/// How long the Keychain took (zero before it has been asked).
+pub fn key_wait() -> Duration {
+    KEY.get().map(|k| k.1).unwrap_or_default()
+}
+
+fn read_keychain_key() -> Option<[u8; 32]> {
     use security_framework::passwords::{get_generic_password, set_generic_password};
     const NOT_FOUND: i32 = -25300; // errSecItemNotFound
 
@@ -228,7 +258,10 @@ fn keychain_key() -> Option<[u8; 32]> {
             Some(key)
         }
         // Denied, locked, or anything else: save nothing, touch nothing.
-        Err(_) => None,
+        Err(e) => {
+            crate::log_line(&format!("the Keychain did not give the history key (error {})", e.code()));
+            None
+        }
     }
 }
 

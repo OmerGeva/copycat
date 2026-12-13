@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Copycat</title>
+    <link rel="stylesheet" href="library.css" />
+    <script src="kinds.js" defer></script>
+    <script src="library.js" defer></script>
+  </head>
+  <body>
+    <div class="window">
+      <aside class="sidebar">
+        <div class="drag" data-tauri-drag-region></div>
+        <nav id="nav"></nav>
+        <div class="item" id="prefsItem">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" stroke-linecap="round"/></svg>
+          <span class="name">Preferences</span>
+        </div>
+      </aside>
+
+      <section class="content">
+        <header class="toolbar" data-tauri-drag-region>
+          <h1 id="title" data-tauri-drag-region></h1>
+          <span class="spacer" data-tauri-drag-region></span>
+          <div class="tools" id="tools"></div>
+        </header>
+        <div class="view" id="view"></div>
+      </section>
+    </div>
+  </body>
+</html>

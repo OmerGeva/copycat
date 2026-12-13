@@ -1,0 +1,176 @@
+/* The thumbnail that appears in the corner after a capture: the picture
+   itself, edge to edge, with frosted buttons over it while hovered. */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font: 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+.thumb {
+  position: relative;
+  height: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: repeating-conic-gradient(rgba(0, 0, 0, 0.05) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+}
+
+/* A hairline inside the edge, so a white picture still has a border. */
+.thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+.thumb img {
+  -webkit-user-drag: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.acts {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+
+.thumb:hover .acts,
+.acts:focus-within {
+  opacity: 1;
+}
+
+.acts button,
+.close {
+  border: 0;
+  color: #fff;
+  background: rgba(40, 40, 44, 0.55);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  backdrop-filter: blur(16px) saturate(1.6);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.acts button {
+  font-weight: 500;
+  font-size: 13px;
+  min-width: 72px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+}
+
+.acts button:hover {
+  background: rgba(60, 60, 66, 0.62);
+}
+
+.acts button:active {
+  background: rgba(24, 24, 28, 0.7);
+}
+
+.close {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+
+.pinbtn {
+  left: auto;
+  right: 8px;
+}
+
+.thumb.text .pinbtn {
+  display: none;
+}
+
+.thumb:hover .close {
+  opacity: 1;
+}
+
+.close svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* After ⇧⌘2: the text that was copied, instead of a picture. */
+.thumb.text {
+  background: transparent;
+}
+
+.thumb.text img,
+.thumb.text .acts {
+  display: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.textcard {
+  height: 100%;
+  padding: 12px 14px 12px 38px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.textcard b {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.5);
+}
+
+.textcard p {
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+@media (prefers-color-scheme: dark) {
+  .textcard {
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .textcard b {
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .thumb::after {
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+  }
+}

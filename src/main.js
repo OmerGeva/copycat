@@ -43,6 +43,9 @@ let sel = 0;
 let items = [];
 let rowEls = [];
 
+/** False for the first moments after launch, while the saved history is read. */
+let loaded = false;
+
 function load(key) {
   try {
     return localStorage.getItem(key);
@@ -183,7 +186,8 @@ function render() {
   }
 
   if (!items.length) {
-    frag.append(el("div", "empty", choosingApp ? "No app by that name." : text || appFilter ? "Nothing matches." : "Copy something and it shows up here."));
+    const nothing = loaded ? "Copy something and it shows up here." : "Opening your history…";
+    frag.append(el("div", "empty", choosingApp ? "No app by that name." : text || appFilter ? "Nothing matches." : nothing));
   }
   sel = Math.min(sel, Math.max(0, items.length - 1));
   rowEls[sel]?.classList.add("on");
@@ -408,6 +412,9 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     const entry = selectedEntry();
     if (entry) invoke("toggle_pin", { id: entry.id });
+  } else if (e.metaKey && e.key.toLowerCase() === "l") {
+    e.preventDefault();
+    invoke("open_library");
   } else if (e.metaKey && e.key.toLowerCase() === "i") {
     e.preventDefault();
     emitTo("preview", "toggle-details");
@@ -432,6 +439,15 @@ document.addEventListener("keyup", (e) => {
 
 listen("history", (e) => {
   entries = e.payload;
+  render();
+});
+// The saved history is read in the background after launch.
+listen("history-ready", () => {
+  loaded = true;
+  render();
+});
+invoke("history_loaded").then((yes) => {
+  loaded = loaded || yes;
   render();
 });
 listen("panel-shown", (e) => {

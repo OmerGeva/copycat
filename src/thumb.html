@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Copycat Screenshot</title>
+    <link rel="stylesheet" href="thumb.css" />
+    <script src="thumb.js" defer></script>
+  </head>
+  <body>
+    <main class="thumb" id="thumb">
+      <img id="img" alt="" />
+      <div class="textcard" id="textcard" hidden>
+        <b id="tlabel"></b>
+        <p id="ttext"></p>
+      </div>
+      <div class="acts">
+        <button type="button" id="copy">Copy</button>
+        <button type="button" id="edit">Edit</button>
+      </div>
+      <button type="button" class="close pinbtn" id="pinbtn" title="Pin on top of every window">
+        <svg viewBox="0 0 12 12" fill="currentColor"><path d="M4 1.2h4l-.5 3.3 1.9 1.7v1H6.5L6 11 5.5 7.2H2.6v-1l1.9-1.7z"/></svg>
+      </button>
+      <button type="button" class="close" id="close" aria-label="Close">
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg>
+      </button>
+    </main>
+  </body>
+</html>

@@ -63,6 +63,11 @@ const Kinds = (() => {
     return `copycat://localhost/image/${entry.id}`;
   }
 
+  /** A small copy (at most 640 px), for lists and previews. */
+  function thumbUrl(entry) {
+    return `copycat://localhost/thumb/image/${entry.id}`;
+  }
+
   /** The app's real icon from macOS, or an empty square of the same size. */
   function appIcon(bundleId, cls) {
     if (!bundleId || !/^[A-Za-z0-9._-]+$/.test(bundleId)) return el("span", cls + " blank");
@@ -116,5 +121,5 @@ const Kinds = (() => {
     return `${d.toLocaleDateString([], { weekday: "long" })} ${hm}`;
   }
 
-  return { NAMES, ICONS, kind, el, oneLine, url, imageUrl, appIcon, icon, label, bytes, timeAgo };
+  return { NAMES, ICONS, kind, el, oneLine, url, imageUrl, thumbUrl, appIcon, icon, label, bytes, timeAgo };
 })();

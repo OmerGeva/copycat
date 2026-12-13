@@ -26,7 +26,7 @@ function body(entry) {
     img.height = Math.max(1, Math.round(entry.height * scale));
     img.decoding = "async";
     img.alt = "";
-    img.src = Kinds.imageUrl(entry);
+    img.src = Kinds.thumbUrl(entry);
     box.classList.add("image");
     box.append(img);
     return box;

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pinned Screenshot</title>
+    <link rel="stylesheet" href="pin.css" />
+    <script src="pin.js" defer></script>
+  </head>
+  <body>
+    <main class="pin" id="pin" data-tauri-drag-region>
+      <img id="img" alt="" />
+      <div class="bar">
+        <button type="button" id="close" title="Close (esc)">
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg>
+        </button>
+        <button type="button" id="fade" title="See through (1–9, 0)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></svg>
+        </button>
+      </div>
+      <span class="level" id="level"></span>
+    </main>
+  </body>
+</html>

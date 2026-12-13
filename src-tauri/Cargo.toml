@@ -1,6 +1,6 @@
 [package]
 name = "copycat"
-version = "0.1.0"
+version = "0.2.0"
 description = "A local clipboard history for macOS"
 edition = "2021"
 
@@ -32,6 +32,15 @@ objc2-app-kit = { version = "0.3", features = [
   "NSImage",
   "objc2-core-graphics",
 ] }
+objc2-core-graphics = { version = "0.3", features = ["CGImage", "CGBitmapContext", "CGContext", "CGColorSpace"] }
+# Copy text from the screen: Apple's on-device text and QR recognition.
+objc2-vision = { version = "0.3", default-features = false, features = ["std", "VNRequest", "VNRequestHandler", "VNRecognizeTextRequest", "VNDetectBarcodesRequest", "VNObservation", "VNTypes", "objc2-core-graphics", "objc2-core-foundation"] }
+# Screenshots taken in-process (no `screencapture` subprocess or temp PNG).
+objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "block2", "SCShareableContent", "SCScreenshotManager", "SCStream", "objc2-core-graphics", "objc2-core-media", "objc2-core-foundation", "libc"] }
+block2 = "0.6"
+objc2-core-foundation = "0.3"
+# Dragging a screenshot from its thumbnail into another app.
+drag = "2"
 
 [profile.release]
 opt-level = 3

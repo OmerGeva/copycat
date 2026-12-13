@@ -63,6 +63,8 @@ pub struct Entry {
     pub times_copied: u32,
     /// Pinned entries are never pushed out by new copies.
     pub pinned: bool,
+    /// Taken with Copycat's own capture, not copied from an app.
+    pub screenshot: bool,
 }
 
 /// What the menu and full-text panel receive.
@@ -81,6 +83,7 @@ pub struct EntryView {
     pub copied_at: u64,
     pub times_copied: u32,
     pub pinned: bool,
+    pub screenshot: bool,
 }
 
 impl Entry {
@@ -98,6 +101,7 @@ impl Entry {
             copied_at: self.copied_at,
             times_copied: self.times_copied,
             pinned: self.pinned,
+            screenshot: self.screenshot,
         };
         match &self.content {
             Content::Text(t) => base(
@@ -110,7 +114,7 @@ impl Entry {
             ),
             Content::Image(i) => base(
                 "image",
-                format!("Image ({}×{})", i.width, i.height),
+                format!("{} ({}×{})", if self.screenshot { "Screenshot" } else { "Image" }, i.width, i.height),
                 i.bytes.len(),
                 0,
                 i.width,
@@ -128,11 +132,44 @@ pub struct History {
     max: usize,
     /// Cap on unpinned images, which are far bigger than text.
     max_images: usize,
+    /// Cap on unpinned screenshots, counted apart from copied images.
+    max_screenshots: usize,
 }
 
 impl History {
     pub fn new(max: usize, max_images: usize) -> Self {
-        Self { entries: Vec::new(), next_id: 1, max, max_images }
+        Self { entries: Vec::new(), next_id: 1, max, max_images, max_screenshots: 10 }
+    }
+
+    /// How many screenshots to keep (pins not counted). Settings will call it.
+    #[allow(dead_code)]
+    pub fn set_screenshot_cap(&mut self, n: usize) {
+        self.max_screenshots = n;
+        self.drop_oldest_unpinned();
+    }
+
+    /// An id for an entry that will be added shortly (`push_screenshot_as`),
+    /// so its thumbnail can show while its picture is still being encoded.
+    pub fn reserve_id(&mut self) -> u64 {
+        self.next_id += 1;
+        self.next_id - 1
+    }
+
+    /// Adds a screenshot as the newest entry and returns its id.
+    pub fn push_screenshot(&mut self, image: Image, taken_at: u64) -> u64 {
+        let id = self.reserve_id();
+        self.push_screenshot_as(id, image, taken_at);
+        id
+    }
+
+    /// Adds a screenshot under an id from `reserve_id`.
+    pub fn push_screenshot_as(&mut self, id: u64, image: Image, taken_at: u64) {
+        let source = Source { name: "Screenshot".into(), id: None };
+        self.entries.insert(
+            0,
+            Entry { id, content: Content::Image(image), source: Some(source), copied_at: taken_at, times_copied: 1, pinned: false, screenshot: true },
+        );
+        self.drop_oldest_unpinned();
     }
 
     /// Records a copy. Copying the same thing again moves it to the top and
@@ -153,7 +190,7 @@ impl History {
             }
             None => {
                 self.next_id += 1;
-                Entry { id: self.next_id - 1, content, source, copied_at, times_copied: 1, pinned: false }
+                Entry { id: self.next_id - 1, content, source, copied_at, times_copied: 1, pinned: false, screenshot: false }
             }
         };
         self.entries.insert(0, entry);
@@ -162,11 +199,15 @@ impl History {
     }
 
     fn drop_oldest_unpinned(&mut self) {
-        let (mut all, mut images) = (0, 0);
-        let (max, max_images) = (self.max, self.max_images);
+        let (mut all, mut images, mut shots) = (0, 0, 0);
+        let (max, max_images, max_shots) = (self.max, self.max_images, self.max_screenshots);
         self.entries.retain(|e| {
             if e.pinned {
                 return true;
+            }
+            if e.screenshot {
+                shots += 1;
+                return shots <= max_shots;
             }
             all += 1;
             if matches!(e.content, Content::Image(_)) {
@@ -184,11 +225,22 @@ impl History {
         &self.entries
     }
 
-    /// Replaces the history with entries loaded from disk. New ids continue
-    /// after the highest one loaded, so an id never means two things.
-    pub fn restore(&mut self, entries: Vec<Entry>) {
-        self.next_id = entries.iter().map(|e| e.id).max().unwrap_or(0) + 1;
-        self.entries = entries;
+    /// Brings in the entries loaded from disk. They load in the background
+    /// after launch, so anything copied meanwhile is already here: it stays
+    /// on top, as the newer copy. New ids continue after the highest one
+    /// loaded, and the early entries are renumbered into that range.
+    pub fn restore(&mut self, loaded: Vec<Entry>) {
+        let early = std::mem::replace(&mut self.entries, loaded);
+        self.next_id = self.entries.iter().map(|e| e.id).max().unwrap_or(0) + 1;
+        for mut e in early.into_iter().rev() {
+            if let Some(i) = self.entries.iter().position(|x| x.content.same_as(&e.content)) {
+                let before = self.entries.remove(i);
+                e.times_copied += before.times_copied;
+                e.pinned |= before.pinned;
+            }
+            e.id = self.reserve_id();
+            self.entries.insert(0, e);
+        }
         self.drop_oldest_unpinned();
     }
 
@@ -205,6 +257,17 @@ impl History {
             Some(Content::Image(i)) => Some(i.clone()),
             _ => None,
         }
+    }
+
+    /// Replaces an image entry's picture, keeping its place, date and pin.
+    /// The entry gets a new id (returned), so nothing that cached the old
+    /// picture by id, on disk or in memory, can show it again.
+    pub fn replace_image(&mut self, id: u64, image: Image) -> Option<u64> {
+        let entry = self.entries.iter_mut().find(|e| e.id == id && matches!(e.content, Content::Image(_)))?;
+        entry.content = Content::Image(image);
+        entry.id = self.next_id;
+        self.next_id += 1;
+        Some(entry.id)
     }
 
     /// Moves an entry to the top without counting it as a new copy (used
@@ -253,6 +316,50 @@ mod tests {
 
     fn texts(h: &History) -> Vec<String> {
         h.views().into_iter().map(|e| e.text).collect()
+    }
+
+    #[test]
+    fn an_edited_screenshot_keeps_its_place_under_a_new_id() {
+        let mut h = History::new(10, 10);
+        let Content::Image(first) = image(1) else { unreachable!() };
+        let Content::Image(edited) = image(9) else { unreachable!() };
+        let id = h.push_screenshot(first, 100);
+        h.push(text("copied later"), None, 200);
+        h.toggle_pin(id);
+
+        let new_id = h.replace_image(id, edited).expect("the screenshot is there");
+        assert_ne!(new_id, id);
+        assert!(h.get(id).is_none());
+        let entry = h.get(new_id).unwrap();
+        assert!(entry.pinned && entry.screenshot);
+        assert_eq!(entry.copied_at, 100);
+        assert_eq!(h.image(new_id).unwrap().hash, 9);
+        assert_eq!(h.entries().len(), 2);
+        // Text entries and unknown ids are left alone.
+        let Content::Image(other) = image(3) else { unreachable!() };
+        assert!(h.replace_image(999, other).is_none());
+    }
+
+    #[test]
+    fn copies_made_while_the_history_loads_stay_on_top() {
+        let mut saved = History::new(10, 10);
+        saved.push(text("old"), None, 1);
+        saved.push(text("again"), None, 2);
+        saved.toggle_pin(saved.entries()[0].id);
+
+        let mut h = History::new(10, 10);
+        h.push(text("early"), None, 10);
+        h.push(text("again"), None, 11);
+        h.restore(saved.entries().to_vec());
+
+        assert_eq!(texts(&h), ["again", "early", "old"]);
+        let again = &h.entries()[0];
+        assert!(again.pinned, "the pin on the saved copy is kept");
+        assert_eq!(again.times_copied, 2);
+        let mut ids: Vec<u64> = h.entries().iter().map(|e| e.id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), 3, "no id means two things");
     }
 
     #[test]
@@ -323,6 +430,21 @@ mod tests {
         again.push(text("c"), None, 3);
         let ids: Vec<_> = again.views().into_iter().map(|e| e.id).collect();
         assert_eq!(ids, [3, 2, 1]);
+    }
+
+    #[test]
+    fn screenshots_have_their_own_cap() {
+        let mut h = History::new(10, 10);
+        for i in 0..4u8 {
+            let Content::Image(img) = image(i) else { unreachable!() };
+            h.push_screenshot(img, i as u64);
+        }
+        h.push(text("t"), None, 9);
+        h.set_screenshot_cap(2);
+        let v = h.views();
+        assert_eq!(v.iter().filter(|e| e.screenshot).count(), 2);
+        assert_eq!(v.iter().filter(|e| !e.screenshot).count(), 1, "copies are not affected");
+        assert!(v[1].text.starts_with("Screenshot ("));
     }
 
     #[test]

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Copycat Capture</title>
+    <link rel="stylesheet" href="capture.css" />
+    <script src="capture.js" defer></script>
+  </head>
+  <body>
+    <img id="frozen" alt="" />
+    <div id="shade"></div>
+    <div id="sel" hidden></div>
+    <div id="dims" hidden></div>
+    <canvas id="loupe" width="192" height="192" hidden></canvas>
+
+    <div class="modebar" id="modebar">
+      <div class="modes glass">
+      <button type="button" data-mode="area" class="on">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 5V3a1 1 0 0 1 1-1h2M11 2h2a1 1 0 0 1 1 1v2M14 11v2a1 1 0 0 1-1 1h-2M5 14H3a1 1 0 0 1-1-1v-2"/></svg>Area
+      </button>
+      <button type="button" data-mode="window">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 6h12"/></svg>Window
+      </button>
+      <button type="button" data-mode="screen">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="1.8" y="2.6" width="12.4" height="8.6" rx="1.5"/><path d="M6 14h4M8 11.2V14"/></svg>Screen
+      </button>
+      <button type="button" data-mode="text">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 5V3a1 1 0 0 1 1-1h2M11 2h2a1 1 0 0 1 1 1v2M14 11v2a1 1 0 0 1-1 1h-2M5 14H3a1 1 0 0 1-1-1v-2"/><path d="M5.5 6h5M8 6v4.5"/></svg>Text
+      </button>
+      </div>
+      <span class="hint glass" id="hint"></span>
+    </div>
+  </body>
+</html>
