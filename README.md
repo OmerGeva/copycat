@@ -1,6 +1,8 @@
+<img src="src-tauri/icons/128x128@2x.png" alt="" width="96">
+
 # Copycat
 
-A keyboard-first clipboard history for macOS. Press **⇧⌘V**, pick something you copied, and it pastes into the app you were already typing in.
+A keyboard-first clipboard history and screenshot tool for macOS. Press **⇧⌘V**, pick something you copied, and it pastes into the app you were already typing in. Press **⇧⌘4** to take a screenshot, mark it up, pin it or drag it where it is needed.
 
 ![The Copycat menu beside the pointer, with the full text of the selected copy](docs/screenshots/menu.png)
 
@@ -32,6 +34,22 @@ Type `@` to choose an app, then keep typing to search inside it.
 
 ![Searching within Google Chrome](docs/screenshots/app-search.png)
 
+### Screenshots
+
+⇧⌘4 opens a capture bar over your screen at once. Pick **Area**, **Window**, **Screen** or **Text** (space switches between Area and Window). Drag an area and let go, with a magnifier for the exact pixel; click a window; or click for the whole screen. A thumbnail shows in the corner with **Copy**, **Edit** and a pin button, and you can drag it straight into Slack, Mail, Finder or any other app. The last 10 screenshots are kept, apart from your clipboard history.
+
+- **Copy text from the screen.** ⇧⌘2 (or Text in the capture bar): drag over any text and it is on your clipboard and in your history. A QR code gives you what it holds. The reading is done on your Mac by macOS.
+- **Pin.** A pinned screenshot floats above every window at its real size. Drag it to move it, drag an edge to resize it, press 1 to 9 to make it see-through, ⌘C to copy it, esc to close it.
+- **Edit.** Arrows, boxes, lines, text, pencil, highlighter, numbered steps, pixelate, spotlight and crop. Every mark stays editable until you finish. A background sets the screenshot on a gradient with padding, rounded corners and a shadow. **Done** saves the changes into the screenshot, **Copy** copies the result, and ⌘S saves it to the Desktop.
+
+⇧⌘4 replaces macOS's own area screenshot, which macOS keeps for itself until you switch it off: **System Settings → Keyboard → Keyboard Shortcuts… → Screenshots**, untick **Save picture of selected area as a file**. The first screenshot asks for **Screen Recording** permission; without it macOS lets Copycat see only the wallpaper.
+
+### Library
+
+⌘L in the menu, or **Library…** in the menu bar, opens a window with everything Copycat keeps: your clipboard history by kind, your screenshots, and your pins. Preferences there switch between light, dark and the system's appearance.
+
+![The Library window with the clipboard history and one copy selected](docs/screenshots/library.png)
+
 ### Pins and shortcuts
 
 Pinned copies stay at the top. They are not pushed out by new copies, and Clear History keeps them. Double-tap ⌘ to see every shortcut.
@@ -41,6 +59,9 @@ Pinned copies stay at the top. They are not pushed out by new copies, and Clear 
 | Key | Action |
 |---|---|
 | ⇧⌘V | Open or close Copycat |
+| ⇧⌘4 | Take a screenshot |
+| ⇧⌘2 | Copy text from the screen |
+| ⌘L | Open the Library |
 | ↵ | Paste the selected copy |
 | ⌘1 to ⌘9 | Paste that row |
 | ↑ ↓ | Move; going past the end shows older copies |
@@ -54,10 +75,10 @@ Pinned copies stay at the top. They are not pushed out by new copies, and Clear 
 
 ## Privacy
 
-- **History is saved encrypted.** Text and images survive quitting and updates. They live in `~/Library/Application Support/io.github.omergeva.copycat/`, sealed with XChaCha20-Poly1305. The key is kept in your login Keychain, never in that folder. The folder is readable by your user only and left out of Time Machine. Deleting a copy, or Clear History, removes it from disk too.
+- **History is saved encrypted.** Text, images and screenshots survive quitting and updates. They live in `~/Library/Application Support/io.github.omergeva.copycat/`, sealed with XChaCha20-Poly1305. The key is kept in your login Keychain, never in that folder. The folder is readable by your user only and left out of Time Machine. Deleting a copy, or Clear History, removes it from disk too.
 - **Marked secrets are skipped.** Copycat ignores copies an app has marked as [concealed, transient or auto-generated](https://nspasteboard.org), and anything copied while 1Password, Bitwarden, Passwords or Keychain Access is in front. A secret copied from anywhere else is kept like any other text.
-- **No network features.** Copycat has no accounts, updates or analytics. It is not sandboxed, so an outbound firewall is a sensible backstop.
-- **It keeps** 200 unpinned copies, of which up to 30 can be images. Images over 40 MB are skipped.
+- **No network features.** Copycat has no accounts, updates or analytics. Text in a screenshot is read on your Mac. It is not sandboxed, so an outbound firewall is a sensible backstop.
+- **It keeps** 200 unpinned copies, of which up to 30 can be images, and the last 10 screenshots. Images over 40 MB are skipped.
 
 ## Download
 
@@ -106,9 +127,18 @@ cargo install tauri-cli --version "^2" --locked
 
 The script builds Copycat, replaces `/Applications/Copycat.app`, and opens it. To paste for you, Copycat needs Accessibility permission, which macOS asks for the first time. Local builds are signed ad hoc, so after each rebuild macOS asks again for Accessibility, and once for Copycat's Keychain key; choose Always Allow.
 
+### Signing
+
+macOS remembers Accessibility and Screen Recording per signing identity. Builds signed ad hoc get a new identity every time, so those permissions reset with every rebuild. To avoid that, make a free self-signed certificate once:
+
+```bash
+./scripts/make-signing-cert.sh
+```
+
+`install.sh` then signs with it automatically. It does not remove the first-launch warning for downloads; only Apple's paid notarization does.
+
 ## Limits
 
-- Light appearance only.
 - Copies of both text and an image keep the text.
 - It does not start at login.
 - Other apps cannot use ⇧⌘V while Copycat is running.
