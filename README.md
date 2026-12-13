@@ -1,60 +1,39 @@
-<img src="src-tauri/icons/128x128@2x.png" alt="" width="96">
+<p align="center">
+  <img src="src-tauri/icons/128x128@2x.png" alt="" width="112">
+</p>
 
-# Copycat
+<h1 align="center">Copycat</h1>
 
-A keyboard-first clipboard history and screenshot tool for macOS. Press **⇧⌘V**, pick something you copied, and it pastes into the app you were already typing in. Press **⇧⌘4** to take a screenshot, mark it up, pin it or drag it where it is needed.
+<p align="center">
+  Everything you copy, one keystroke away.<br>
+  A free, open-source clipboard history and screenshot tool for macOS.
+</p>
+
+<p align="center">
+  <a href="https://omergeva.github.io/copycat/"><b>Website</b></a> ·
+  <a href="https://github.com/OmerGeva/copycat/releases/latest"><b>Download for Mac</b></a> ·
+  <a href="#install-from-source">Build from source</a>
+</p>
 
 ![The Copycat menu beside the pointer, with the full text of the selected copy](docs/screenshots/menu.png)
 
-## Features
+Press **⇧⌘V**, pick something you copied, and it pastes right where you were typing. Press **⇧⌘4** to take a screenshot, then mark it up, pin it or drag it where it is needed. The [website](https://omergeva.github.io/copycat/) walks through all of it.
 
-### It stays out of your way
+## What it does
 
-The menu opens beside the pointer and follows it, and never covers it. It takes the keyboard without becoming the active app, so the field you were typing in keeps its place. Type to filter, or press ⌘1 to ⌘9 to paste straight away.
-
-### See it before you paste it
-
-Links show their site first, code and commands use a monospaced font, colours get a swatch, and images are shown whole.
-
-![An image in the history with its preview](docs/screenshots/images.png)
-
-![A copied colour with a large swatch](docs/screenshots/colours.png)
-
-### Group by app
-
-⌘G groups your copies by the app they came from, most recent app first.
-
-![Copies grouped by app](docs/screenshots/by-app.png)
-
-### Search one app
-
-Type `@` to choose an app, then keep typing to search inside it.
-
-![Choosing an app with @](docs/screenshots/app-filter.png)
-
-![Searching within Google Chrome](docs/screenshots/app-search.png)
-
-### Screenshots
-
-⇧⌘4 opens a capture bar over your screen at once. Pick **Area**, **Window**, **Screen** or **Text** (space switches between Area and Window). Drag an area and let go, with a magnifier for the exact pixel; click a window; or click for the whole screen. A thumbnail shows in the corner with **Copy**, **Edit** and a pin button, and you can drag it straight into Slack, Mail, Finder or any other app. The last 10 screenshots are kept, apart from your clipboard history.
-
-- **Copy text from the screen.** ⇧⌘2 (or Text in the capture bar): drag over any text and it is on your clipboard and in your history. A QR code gives you what it holds. The reading is done on your Mac by macOS.
-- **Pin.** A pinned screenshot floats above every window at its real size. Drag it to move it, drag an edge to resize it, press 1 to 9 to make it see-through, ⌘C to copy it, esc to close it.
-- **Edit.** Arrows, boxes, lines, text, pencil, highlighter, numbered steps, pixelate, spotlight and crop. Every mark stays editable until you finish. A background sets the screenshot on a gradient with padding, rounded corners and a shadow. **Done** saves the changes into the screenshot, **Copy** copies the result, and ⌘S saves it to the Desktop.
-
-⇧⌘4 replaces macOS's own area screenshot, which macOS keeps for itself until you switch it off: **System Settings → Keyboard → Keyboard Shortcuts… → Screenshots**, untick **Save picture of selected area as a file**. The first screenshot asks for **Screen Recording** permission; without it macOS lets Copycat see only the wallpaper.
-
-### Library
-
-⌘L in the menu, or **Library…** in the menu bar, opens a window with everything Copycat keeps: your clipboard history by kind, your screenshots, and your pins. Preferences there switch between light, dark and the system's appearance, show which version you have, and open the latest release on GitHub in your browser.
+- **Clipboard history that stays out of your way.** The menu opens beside the pointer and never takes focus from the field you were typing in. Type to filter, `@` to search one app, ⌘G to group by app, ⌘1 to ⌘9 to paste straight away.
+- **See it before you paste it.** Links show their site, code keeps its shape, colours get a swatch and images are shown whole.
+- **Screenshots.** ⇧⌘4 opens a capture bar: area (with a magnifier), window or whole screen. The corner thumbnail can be copied, edited, pinned or dragged into Slack, Mail, Finder or any other app. The last 10 are kept, apart from your clipboard history.
+- **Copy text from the screen.** ⇧⌘2: drag over any text, or a QR code, and it is on your clipboard. macOS reads it on your Mac.
+- **Pin.** A pinned screenshot floats above every window. Drag to move, drag an edge to resize, 1 to 9 to make it see-through.
+- **Edit.** Arrows, boxes, text, highlighter, numbered steps, pixelate, spotlight, crop, and a background for sharing. Every mark stays editable until you finish.
+- **Library.** ⌘L opens one window with your history by kind, your screenshots and your pins, plus Preferences.
 
 ![The Library window with the clipboard history and one copy selected](docs/screenshots/library.png)
 
-### Pins and shortcuts
+### Shortcuts
 
-Pinned copies stay at the top. They are not pushed out by new copies, and Clear History keeps them. Double-tap ⌘ to see every shortcut.
-
-![The shortcut list at the bottom of the menu](docs/screenshots/shortcuts.png)
+Double-tap ⌘ in the menu to see them all.
 
 | Key | Action |
 |---|---|
@@ -72,6 +51,8 @@ Pinned copies stay at the top. They are not pushed out by new copies, and Clear 
 | ⌘I | Show or hide details |
 | ⌘⌫ | Delete |
 | esc | Clear the search, then close |
+
+⇧⌘4 replaces macOS's own area screenshot, which macOS keeps for itself until you switch it off: **System Settings → Keyboard → Keyboard Shortcuts… → Screenshots**, untick **Save picture of selected area as a file**.
 
 ## Privacy
 
@@ -125,7 +106,7 @@ cargo install tauri-cli --version "^2" --locked
 ./scripts/install.sh
 ```
 
-The script builds Copycat, replaces `/Applications/Copycat.app`, and opens it. To paste for you, Copycat needs Accessibility permission, which macOS asks for the first time. Local builds are signed ad hoc, so after each rebuild macOS asks again for Accessibility, and once for Copycat's Keychain key; choose Always Allow.
+The script builds Copycat, replaces `/Applications/Copycat.app`, and opens it. To paste for you, Copycat needs Accessibility permission, which macOS asks for the first time. Make the signing certificate below first, or macOS asks again for Accessibility and Screen Recording after every rebuild.
 
 ### Signing
 
@@ -135,7 +116,7 @@ macOS remembers Accessibility and Screen Recording per signing identity. Builds 
 ./scripts/make-signing-cert.sh
 ```
 
-`install.sh` then signs with it automatically. It does not remove the first-launch warning for downloads; only Apple's paid notarization does.
+`install.sh` then signs with it automatically, and new builds keep Accessibility and Screen Recording. macOS still asks once per build for Copycat's Keychain key; choose Always Allow. The certificate does not remove the first-launch warning for downloads; only Apple's paid notarization does.
 
 ## Limits
 
@@ -145,7 +126,7 @@ macOS remembers Accessibility and Screen Recording per signing identity. Builds 
 
 ## About the screenshots
 
-They are rendered by `scripts/screenshots/make.py` from the app's own interface code, with made-up copies. macOS draws the frosted background in the app; the pictures approximate it. App icons belong to their owners.
+The pictures here are rendered by `scripts/screenshots/make.py` from the app's own interface code, with made-up copies. macOS draws the frosted background in the app; the pictures approximate it. App icons belong to their owners.
 
 ## License
 
