@@ -495,11 +495,50 @@ cargo test --release</div>
 
 </main>
 
-<footer class="container">
-  <p class="legal">Copycat is an independent project and is not affiliated with Apple. Mac and macOS are trademarks of Apple Inc. Other product names belong to their owners.</p>
-  <div class="made">
-    <div><img src="assets/icon.png" alt="">Made by Omer Geva. Free and open source under the MIT license.</div>
-    <a href="https://github.com/OmerGeva/copycat" aria-label="Copycat on GitHub"><svg class="ic solid"><use href="#i-github"/></svg></a>
+<footer class="site-foot">
+  <div class="panel">
+    <div class="lead">
+      <div class="who">
+        <a class="logo" href="#top"><img src="assets/icon.png" alt="">Copycat</a>
+        <p>Everything you copy, one keystroke away.</p>
+        <a class="btn light" href="https://github.com/OmerGeva/copycat/releases/latest"><svg class="ic"><use href="#i-download"/></svg>Download for Mac</a>
+      </div>
+      <nav class="cols" aria-label="Footer">
+        <div>
+          <h4>Product</h4>
+          <a href="#clipboard">Clipboard</a>
+          <a href="#screenshots">Screenshots</a>
+          <a href="#privacy">Privacy</a>
+          <a href="#keys">Shortcuts</a>
+        </div>
+        <div>
+          <h4>Project</h4>
+          <a href="https://github.com/OmerGeva/copycat">Source code</a>
+          <a href="https://github.com/OmerGeva/copycat/releases">Releases</a>
+          <a href="https://github.com/OmerGeva/copycat/issues">Report a bug</a>
+          <a href="https://github.com/OmerGeva/copycat/blob/main/LICENSE">MIT License</a>
+        </div>
+      </nav>
+    </div>
+    <div class="legal">
+      <span>Made by Omer Geva. Free and open source.</span>
+      <span>Not affiliated with Apple. Mac and macOS are trademarks of Apple Inc.</span>
+    </div>
+    <!-- The name, pasted a few times: the copies trail the pointer, each a little later than the one in front. -->
+    <svg class="echo" viewBox="0 0 1000 205" aria-hidden="true">
+      <defs>
+        <linearGradient id="echo-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f4f6fa"/>
+          <stop offset="1" stop-color="#2a2e37"/>
+        </linearGradient>
+        <text id="echo-word" x="500" y="236" text-anchor="middle" textLength="960" lengthAdjust="spacing">copycat</text>
+      </defs>
+      <use href="#echo-word" class="copy" style="--i:4"/>
+      <use href="#echo-word" class="copy" style="--i:3"/>
+      <use href="#echo-word" class="copy" style="--i:2"/>
+      <use href="#echo-word" class="copy" style="--i:1"/>
+      <use href="#echo-word" class="front"/>
+    </svg>
   </div>
 </footer>
 
@@ -619,6 +658,50 @@ cargo test --release</div>
       if (at + way < 0 || at + way >= rows.length) way = -way;
       select(at + way);
     }, 2000);
+  }
+
+  // Footer: the copies paste in one after another when the footer comes into view, then trail the pointer.
+  {
+    const panel = document.querySelector(".site-foot .panel");
+    const copies = [...panel.querySelectorAll(".echo .copy")].reverse(); // nearest copy first
+    const n = copies.length;
+    const state = copies.map(() => ({ x: 0, y: 0 }));
+    let px = 0, py = 0, shown = false, frame = 0;
+    // Where copy i wants to be: stacked upward at rest, leaning away from the pointer.
+    const target = (i) => (shown ? { x: -px * i * 9, y: -i * 13 - py * i * 4 } : { x: 0, y: 0 });
+    const step = () => {
+      let moving = false;
+      copies.forEach((copy, k) => {
+        const i = k + 1;
+        const t = target(i);
+        const s = state[k];
+        const ease = 0.12 - i * 0.018; // the further back, the later it follows
+        s.x += (t.x - s.x) * ease;
+        s.y += (t.y - s.y) * ease;
+        if (Math.abs(t.x - s.x) + Math.abs(t.y - s.y) > 0.02) moving = true;
+        copy.setAttribute("transform", `translate(${s.x.toFixed(2)} ${s.y.toFixed(2)})`);
+      });
+      frame = moving ? requestAnimationFrame(step) : 0;
+    };
+    const wake = () => { if (!frame) frame = requestAnimationFrame(step); };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      shown = true;
+      copies.forEach((copy, k) => copy.setAttribute("transform", `translate(0 ${-(k + 1) * 13})`));
+    } else {
+      new IntersectionObserver(([entry], observer) => {
+        if (!entry.isIntersecting) return;
+        shown = true; wake(); observer.disconnect();
+      }, { threshold: 0.35 }).observe(panel);
+      panel.addEventListener("pointermove", (event) => {
+        const box = panel.getBoundingClientRect();
+        px = ((event.clientX - box.left) / box.width) * 2 - 1;
+        py = ((event.clientY - box.top) / box.height) * 2 - 1;
+        panel.style.setProperty("--mx", `${event.clientX - box.left}px`);
+        panel.style.setProperty("--my", `${event.clientY - box.top}px`);
+        wake();
+      });
+      panel.addEventListener("pointerleave", () => { px = 0; py = 0; wake(); });
+    }
   }
 </script>
 </body>
