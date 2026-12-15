@@ -1,6 +1,6 @@
 [package]
 name = "copycat"
-version = "0.2.1"
+version = "0.2.2"
 description = "A local clipboard history for macOS"
 edition = "2021"
 
