@@ -54,6 +54,15 @@ Double-tap ⌘ in the menu to see them all.
 
 ⇧⌘4 replaces macOS's own area screenshot, which macOS keeps for itself until you switch it off: **System Settings → Keyboard → Keyboard Shortcuts… → Screenshots**, untick **Save picture of selected area as a file**.
 
+Or switch it off from Terminal. The second line applies it without logging out:
+
+```bash
+defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 30 '<dict><key>enabled</key><false/><key>value</key><dict><key>parameters</key><array><integer>52</integer><integer>21</integer><integer>1179648</integer></array><key>type</key><string>standard</string></dict></dict>'
+/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+```
+
+To give ⇧⌘4 back to macOS, run the same two lines with `<true/>` in place of `<false/>`.
+
 ## Privacy
 
 - **History is saved encrypted.** Text, images and screenshots survive quitting and updates. They live in `~/Library/Application Support/io.github.omergeva.copycat/`, sealed with XChaCha20-Poly1305. The key is kept in your login Keychain, never in that folder. The folder is readable by your user only and left out of Time Machine. Deleting a copy, or Clear History, removes it from disk too.
