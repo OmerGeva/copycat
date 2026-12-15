@@ -72,6 +72,7 @@
         "label": "thumb",
         "title": "Copycat Screenshot",
         "url": "thumb.html",
+        "acceptFirstMouse": true,
         "width": 260,
         "height": 196,
         "visible": false,

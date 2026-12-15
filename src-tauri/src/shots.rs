@@ -524,6 +524,8 @@ pub async fn pin_shot(id: u64, app: AppHandle) -> Result<(), String> {
         .skip_taskbar(true)
         .resizable(true)
         .min_inner_size(PIN_MIN, PIN_MIN)
+        // Copycat is rarely the active app: the first click must move the pin.
+        .accept_first_mouse(true)
         .build()
         .map_err(|e| format!("Could not pin it: {e}"))?;
     Ok(())

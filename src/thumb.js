@@ -54,6 +54,8 @@ document.getElementById("pinbtn").addEventListener("click", () => {
 
 // Drag the picture into any app: past a few points of movement with the
 // button down, macOS takes over the drag (Rust starts it as a file).
+// The thumbnail is shown without focus, so its window takes the first
+// click ("acceptFirstMouse" in tauri.conf.json); else that press is lost.
 const DRAG_START = 4;
 let press = null;
 thumb.addEventListener("mousedown", (e) => {
