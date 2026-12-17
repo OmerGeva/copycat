@@ -23,11 +23,17 @@ const RELEASES: &str = "https://github.com/OmerGeva/copycat/releases/latest";
 pub struct Prefs {
     /// "system", "light" or "dark".
     pub theme: String,
+    /// Days an unpinned screenshot is kept; `None` (null in the file) keeps
+    /// it until it is deleted. One of `KEEP_DAYS`.
+    pub keep_screenshots_days: Option<u32>,
 }
+
+/// The choices for how long screenshots are kept, in days (`None`: forever).
+const KEEP_DAYS: [Option<u32>; 5] = [Some(1), Some(7), Some(30), Some(365), None];
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { theme: "system".into() }
+        Prefs { theme: "system".into(), keep_screenshots_days: Some(30) }
     }
 }
 
@@ -76,6 +82,8 @@ pub struct LibraryData {
     shots: Vec<EntryView>,
     prefs: Prefs,
     version: String,
+    /// Bytes the saved screenshots take on disk (`None`: nothing is saved).
+    shots_disk: Option<u64>,
 }
 
 pub(crate) fn data(app: &AppHandle) -> LibraryData {
@@ -84,6 +92,7 @@ pub(crate) fn data(app: &AppHandle) -> LibraryData {
         shots: shots::views(app),
         prefs: app.state::<Library>().prefs.lock().unwrap().clone(),
         version: app.package_info().version.to_string(),
+        shots_disk: shots::disk_size(app),
     }
 }
 
@@ -169,11 +178,33 @@ pub fn set_theme(theme: String, app: AppHandle, lib: State<Library>) -> Result<(
         prefs.clone()
     };
     apply(&app, &prefs);
-    let path = prefs_path(&app).ok_or("No home folder.")?;
+    save_prefs(&app, &prefs)
+}
+
+/// How long unpinned screenshots are kept (`None`: until deleted). Older
+/// ones are deleted at once; returns how many were.
+#[tauri::command]
+pub fn set_keep_screenshots(days: Option<u32>, app: AppHandle, lib: State<Library>) -> Result<usize, String> {
+    if !KEEP_DAYS.contains(&days) {
+        return Err(format!("Screenshots cannot be kept for {days:?} days."));
+    }
+    let prefs = {
+        let mut prefs = lib.prefs.lock().unwrap();
+        prefs.keep_screenshots_days = days;
+        prefs.clone()
+    };
+    save_prefs(&app, &prefs)?;
+    let gone = shots::expire(&app);
+    refresh(&app);
+    Ok(gone)
+}
+
+fn save_prefs(app: &AppHandle, prefs: &Prefs) -> Result<(), String> {
+    let path = prefs_path(app).ok_or("No home folder.")?;
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let json = serde_json::to_vec_pretty(&prefs).map_err(|e| e.to_string())?;
+    let json = serde_json::to_vec_pretty(prefs).map_err(|e| e.to_string())?;
     std::fs::write(path, json).map_err(|e| format!("Could not save preferences: {e}"))
 }
 
@@ -199,7 +230,19 @@ mod tests {
         assert_eq!(Prefs::default().theme, "system");
         let p: Prefs = serde_json::from_str("{}").unwrap();
         assert_eq!(p, Prefs::default());
-        assert_eq!(Prefs { theme: "dark".into() }.window_theme(), Some(Theme::Dark));
-        assert_eq!(Prefs { theme: "system".into() }.window_theme(), None);
+        let theme = |t: &str| Prefs { theme: t.into(), ..Prefs::default() }.window_theme();
+        assert_eq!(theme("dark"), Some(Theme::Dark));
+        assert_eq!(theme("system"), None);
+    }
+
+    #[test]
+    fn screenshots_are_kept_30_days_unless_chosen_and_null_means_forever() {
+        // A file from before this setting existed keeps screenshots 30 days.
+        let old: Prefs = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+        assert_eq!(old.keep_screenshots_days, Some(30));
+        let forever: Prefs = serde_json::from_str(r#"{"keep_screenshots_days":null}"#).unwrap();
+        assert_eq!(forever.keep_screenshots_days, None);
+        let saved = serde_json::to_string(&forever).unwrap();
+        assert_eq!(serde_json::from_str::<Prefs>(&saved).unwrap(), forever, "forever survives a save");
     }
 }

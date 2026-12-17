@@ -23,7 +23,7 @@ Press **⇧⌘V**, pick something you copied, and it pastes right where you were
 
 - **Clipboard history that stays out of your way.** The menu opens beside the pointer and never takes focus from the field you were typing in. Type to filter, `@` to search one app, ⌘G to group by app, ⌘1 to ⌘9 to paste straight away.
 - **See it before you paste it.** Links show their site, code keeps its shape, colours get a swatch and images are shown whole.
-- **Screenshots.** ⇧⌘4 opens a capture bar: area (with a magnifier), window or whole screen. The corner thumbnail can be copied, edited, pinned or dragged into Slack, Mail, Finder or any other app. The last 10 are kept, apart from your clipboard history.
+- **Screenshots.** ⇧⌘4 opens a capture bar: area (with a magnifier), window or whole screen. The corner thumbnail can be copied, edited, pinned or dragged into Slack, Mail, Finder or any other app. They are kept apart from your clipboard history, for 30 days or as long as you choose in Preferences.
 - **Copy text from the screen.** ⇧⌘2: drag over any text, or a QR code, and it is on your clipboard. macOS reads it on your Mac.
 - **Pin.** A pinned screenshot floats above every window. Drag to move, drag an edge to resize, 1 to 9 to make it see-through.
 - **Edit.** Arrows, boxes, text, highlighter, numbered steps, pixelate, spotlight, crop, and a background for sharing. Every mark stays editable until you finish.
@@ -68,7 +68,7 @@ To give ⇧⌘4 back to macOS, run the same two lines with `<true/>` in place of
 - **History is saved encrypted.** Text, images and screenshots survive quitting and updates. They live in `~/Library/Application Support/io.github.omergeva.copycat/`, sealed with XChaCha20-Poly1305. The key is kept in your login Keychain, never in that folder. The folder is readable by your user only and left out of Time Machine. Deleting a copy, or Clear History, removes it from disk too.
 - **Marked secrets are skipped.** Copycat ignores copies an app has marked as [concealed, transient or auto-generated](https://nspasteboard.org), and anything copied while 1Password, Bitwarden, Passwords or Keychain Access is in front. A secret copied from anywhere else is kept like any other text.
 - **No network features.** Copycat has no accounts, update checks or analytics; Preferences only opens the releases page in your browser. Text in a screenshot is read on your Mac. It is not sandboxed, so an outbound firewall is a sensible backstop.
-- **It keeps** 200 unpinned copies, of which up to 30 can be images, and the last 10 screenshots. Images over 40 MB are skipped.
+- **It keeps** 200 unpinned copies, of which up to 30 can be images. Images over 40 MB are skipped. Screenshots are kept for 30 days, or 1 day, 1 week, 1 year or forever as set in Preferences, which also shows the space they take. Lock a screenshot in the Library and it is never deleted automatically.
 
 ## Download
 

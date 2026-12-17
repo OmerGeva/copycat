@@ -516,6 +516,17 @@ nav {
   font-variant-numeric: tabular-nums;
 }
 
+.card .cap span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.card .cap .lock {
+  width: 10px;
+  height: 10px;
+}
+
 .card .cap b {
   font-weight: 400;
   color: var(--label);
@@ -594,6 +605,13 @@ nav {
   font-size: 11px;
   color: var(--secondary);
   margin-top: 1px;
+}
+
+.field .value {
+  flex: none;
+  font-size: 13px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .seg {

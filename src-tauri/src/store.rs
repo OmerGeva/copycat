@@ -3,6 +3,11 @@
 //! Layout, in `~/Library/Application Support/<bundle id>/`:
 //! - `history.bin`: every entry's text and details (one sealed blob)
 //! - `images/<entry id>.bin`: one sealed blob per copied image
+//! - `previews/<entry id>.bin`: a small copy of a screenshot, for lists
+//!
+//! Screenshots are kept apart, in `screenshots/` with the same layout, and
+//! their pictures stay on disk: they are read when needed, never all held
+//! in memory.
 //!
 //! Each blob is a random 24-byte nonce followed by XChaCha20-Poly1305
 //! ciphertext. The 32-byte key lives in the login Keychain, never on disk.
@@ -20,12 +25,14 @@ use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
 use serde::{Deserialize, Serialize};
 
-use crate::history::{hash_bytes, Content, Entry, Image, Source};
+use crate::history::{hash_bytes, Content, Entry, Image, Pixels, Source};
 
 const KEYCHAIN_SERVICE: &str = "Copycat history";
 const KEYCHAIN_ACCOUNT: &str = "encryption key";
 const NONCE_LEN: usize = 24;
 const FORMAT: u32 = 1;
+/// The authentication tag XChaCha20-Poly1305 adds to each sealed file.
+const SEAL_TAG_LEN: usize = 16;
 
 #[derive(Serialize, Deserialize)]
 struct Saved {
@@ -55,11 +62,80 @@ struct SavedImage {
     height: u32,
 }
 
-pub struct Store {
+/// Reads and writes sealed files in one store's folder. Cheap to clone, so
+/// a picture kept on disk can be read back without holding the `Store`.
+#[derive(Clone)]
+pub struct Vault {
     dir: PathBuf,
     cipher: XChaCha20Poly1305,
+}
+
+impl Vault {
+    fn seal(&self, plain: &[u8]) -> Vec<u8> {
+        let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+        let mut out = nonce.to_vec();
+        out.extend(self.cipher.encrypt(&nonce, plain).expect("encrypting in memory cannot fail"));
+        out
+    }
+
+    fn unseal(&self, sealed: &[u8]) -> Option<Vec<u8>> {
+        if sealed.len() < NONCE_LEN {
+            return None;
+        }
+        let (nonce, body) = sealed.split_at(NONCE_LEN);
+        self.cipher.decrypt(XNonce::from_slice(nonce), body).ok()
+    }
+
+    fn image_path(&self, id: u64) -> PathBuf {
+        self.dir.join("images").join(format!("{id}.bin"))
+    }
+
+    fn preview_path(&self, id: u64) -> PathBuf {
+        self.dir.join("previews").join(format!("{id}.bin"))
+    }
+
+    fn read_image(&self, id: u64) -> Option<Vec<u8>> {
+        self.unseal(&fs::read(self.image_path(id)).ok()?)
+    }
+
+    /// An image's bytes as `Pixels` that read the file each time; `None`
+    /// when there is no such file.
+    pub fn pixels(&self, id: u64) -> Option<Pixels> {
+        let sealed = fs::metadata(self.image_path(id)).ok()?.len() as usize;
+        let len = sealed.saturating_sub(NONCE_LEN + SEAL_TAG_LEN);
+        let vault = self.clone();
+        Some(Pixels::Disk { len, read: Arc::new(move || vault.read_image(id)) })
+    }
+
+    /// The small copy of a picture saved by `put_preview`, if any.
+    pub fn preview(&self, id: u64) -> Option<Vec<u8>> {
+        self.unseal(&fs::read(self.preview_path(id)).ok()?)
+    }
+
+    pub fn put_preview(&self, id: u64, png: &[u8]) -> std::io::Result<()> {
+        fs::create_dir_all(self.dir.join("previews"))?;
+        write_private(&self.preview_path(id), &self.seal(png))
+    }
+
+    /// Bytes the folder takes on disk: pictures, previews and the index.
+    pub fn disk_size(&self) -> u64 {
+        let size = |path: PathBuf| fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+        let folder = |name: &str| -> u64 {
+            fs::read_dir(self.dir.join(name))
+                .map(|files| files.filter_map(|f| f.ok()?.metadata().ok()).map(|m| m.len()).sum())
+                .unwrap_or(0)
+        };
+        size(self.dir.join("history.bin")) + folder("images") + folder("previews")
+    }
+}
+
+pub struct Store {
+    dir: PathBuf,
+    vault: Vault,
     /// Image files known to be on disk, so each is written once.
     images_on_disk: HashSet<u64>,
+    /// Loaded images stay on disk and are read when needed (screenshots).
+    images_stay_on_disk: bool,
 }
 
 impl Store {
@@ -95,30 +171,40 @@ impl Store {
                     .collect()
             })
             .unwrap_or_default();
-        Store { dir, cipher: XChaCha20Poly1305::new(Key::from_slice(key)), images_on_disk }
+        let vault = Vault { dir: dir.clone(), cipher: XChaCha20Poly1305::new(Key::from_slice(key)) };
+        Store { dir, vault, images_on_disk, images_stay_on_disk: false }
     }
 
-    fn seal(&self, plain: &[u8]) -> Vec<u8> {
-        let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
-        let mut out = nonce.to_vec();
-        out.extend(self.cipher.encrypt(&nonce, plain).expect("encrypting in memory cannot fail"));
-        out
+    /// Loaded images are left on disk and read each time they are needed.
+    pub fn keeping_images_on_disk(mut self) -> Store {
+        self.images_stay_on_disk = true;
+        self
     }
 
-    fn unseal(&self, sealed: &[u8]) -> Option<Vec<u8>> {
-        if sealed.len() < NONCE_LEN {
-            return None;
-        }
-        let (nonce, body) = sealed.split_at(NONCE_LEN);
-        self.cipher.decrypt(XNonce::from_slice(nonce), body).ok()
+    pub fn vault(&self) -> Vault {
+        self.vault.clone()
     }
 
     fn index_path(&self) -> PathBuf {
         self.dir.join("history.bin")
     }
 
-    fn image_path(&self, id: u64) -> PathBuf {
-        self.dir.join("images").join(format!("{id}.bin"))
+    /// Deletes picture and preview files that no saved entry refers to,
+    /// left by a crash between writing a picture and writing the index.
+    /// Ids are used again in a later run, so such a file would otherwise
+    /// be taken for a new entry's picture.
+    fn remove_strays(&mut self, kept: &HashSet<u64>) {
+        for folder in ["images", "previews"] {
+            let Ok(files) = fs::read_dir(self.dir.join(folder)) else { continue };
+            for file in files.filter_map(|f| f.ok()) {
+                let name = file.file_name();
+                let id = name.to_str().and_then(|n| n.strip_suffix(".bin")).and_then(|n| n.parse::<u64>().ok());
+                if id.is_some_and(|id| !kept.contains(&id)) {
+                    let _ = fs::remove_file(file.path());
+                }
+            }
+        }
+        self.images_on_disk.retain(|id| kept.contains(id));
     }
 
     /// The saved history, newest first. Empty on first launch. A file this
@@ -127,6 +213,7 @@ impl Store {
     pub fn load(&mut self) -> Vec<Entry> {
         let Ok(sealed) = fs::read(self.index_path()) else { return Vec::new() };
         let saved = self
+            .vault
             .unseal(&sealed)
             .and_then(|plain| serde_json::from_slice::<Saved>(&plain).ok())
             .filter(|s| s.format == FORMAT);
@@ -136,18 +223,24 @@ impl Store {
             self.images_on_disk.clear();
             return Vec::new();
         };
+        let kept: HashSet<u64> = saved.entries.iter().filter(|e| e.image.is_some()).map(|e| e.id).collect();
+        self.remove_strays(&kept);
         saved.entries.into_iter().filter_map(|e| self.to_entry(e)).collect()
     }
 
     fn to_entry(&self, e: SavedEntry) -> Option<Entry> {
         let content = match (e.text, e.image) {
             (Some(text), _) => Content::Text(text),
+            // An image whose file is missing (or unreadable) is dropped.
+            (None, Some(img)) if self.images_stay_on_disk => {
+                let bytes = self.vault.pixels(e.id)?;
+                Content::Image(Image { hash: 0, bytes, uti: img.uti, width: img.width, height: img.height })
+            }
             (None, Some(img)) => {
-                // An image whose file is missing or unreadable is dropped.
-                let bytes = self.unseal(&fs::read(self.image_path(e.id)).ok()?)?;
+                let bytes = self.vault.read_image(e.id)?;
                 Content::Image(Image {
                     hash: hash_bytes(&bytes),
-                    bytes: Arc::new(bytes),
+                    bytes: bytes.into(),
                     uti: img.uti,
                     width: img.width,
                     height: img.height,
@@ -168,7 +261,7 @@ impl Store {
     }
 
     /// Writes the history: new images once each, the index every time, and
-    /// removes image files whose entry is gone.
+    /// removes the image and preview files of entries that are gone.
     pub fn save(&mut self, entries: &[Entry]) -> std::io::Result<()> {
         let mut keep = HashSet::new();
         let mut saved = Vec::with_capacity(entries.len());
@@ -178,8 +271,11 @@ impl Store {
                 Content::Image(i) => {
                     keep.insert(e.id);
                     if !self.images_on_disk.contains(&e.id) {
-                        write_private(&self.image_path(e.id), &self.seal(&i.bytes))?;
-                        self.images_on_disk.insert(e.id);
+                        // A picture kept on disk is already in its file.
+                        if let Pixels::Memory(bytes) = &i.bytes {
+                            write_private(&self.vault.image_path(e.id), &self.vault.seal(bytes))?;
+                            self.images_on_disk.insert(e.id);
+                        }
                     }
                     (None, Some(SavedImage { uti: i.uti.clone(), width: i.width, height: i.height }))
                 }
@@ -197,11 +293,12 @@ impl Store {
             });
         }
         let plain = serde_json::to_vec(&Saved { format: FORMAT, entries: saved })?;
-        write_private(&self.index_path(), &self.seal(&plain))?;
+        write_private(&self.index_path(), &self.vault.seal(&plain))?;
 
         let gone: Vec<u64> = self.images_on_disk.difference(&keep).copied().collect();
         for id in gone {
-            let _ = fs::remove_file(self.image_path(id));
+            let _ = fs::remove_file(self.vault.image_path(id));
+            let _ = fs::remove_file(self.vault.preview_path(id));
             self.images_on_disk.remove(&id);
         }
         Ok(())
@@ -281,7 +378,7 @@ mod tests {
         h.push(Content::Text("ssh deploy@example.com".into()), Some(Source { name: "Terminal".into(), id: Some("com.apple.Terminal".into()) }), 1);
         let png = vec![0x89, b'P', b'N', b'G', 1, 2, 3];
         h.push(
-            Content::Image(Image { hash: hash_bytes(&png), bytes: Arc::new(png), uti: "public.png".into(), width: 2, height: 1 }),
+            Content::Image(Image { hash: hash_bytes(&png), bytes: png.into(), uti: "public.png".into(), width: 2, height: 1 }),
             None,
             2,
         );
@@ -325,6 +422,50 @@ mod tests {
         h.remove(2);
         store.save(h.entries()).unwrap();
         assert!(!dir.join("images/2.bin").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn screenshots_load_without_their_pictures_and_read_them_when_asked() {
+        let dir = temp_dir("ondisk");
+        let mut h = sample();
+        Store::with_key(dir.clone(), &[7u8; 32]).save(h.entries()).unwrap();
+
+        let mut store = Store::with_key(dir.clone(), &[7u8; 32]).keeping_images_on_disk();
+        let loaded = store.load();
+        let Some(Content::Image(i)) = loaded.iter().map(|e| &e.content).find(|c| matches!(c, Content::Image(_))) else {
+            panic!("the image is there")
+        };
+        assert!(i.bytes.on_disk());
+        assert_eq!(i.bytes.len(), 7, "its size is known without reading it");
+        assert_eq!(*i.bytes.get().unwrap(), vec![0x89, b'P', b'N', b'G', 1, 2, 3]);
+
+        // Saving again leaves the picture where it is; deleting removes it and its preview.
+        store.vault().put_preview(2, b"small").unwrap();
+        assert_eq!(store.vault().preview(2).unwrap(), b"small");
+        store.save(&loaded).unwrap();
+        assert!(dir.join("images/2.bin").exists());
+        h.remove(2);
+        store.save(h.entries()).unwrap();
+        assert!(!dir.join("images/2.bin").exists());
+        assert!(!dir.join("previews/2.bin").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn files_no_entry_refers_to_are_removed_at_load() {
+        let dir = temp_dir("strays");
+        let key = [7u8; 32];
+        Store::with_key(dir.clone(), &key).save(sample().entries()).unwrap();
+        // As after a crash between writing a picture and writing the index.
+        fs::write(dir.join("images/9.bin"), b"stray").unwrap();
+        Store::with_key(dir.clone(), &key).vault().put_preview(9, b"stray").unwrap();
+
+        let mut store = Store::with_key(dir.clone(), &key);
+        assert_eq!(store.load().len(), 2);
+        assert!(!dir.join("images/9.bin").exists());
+        assert!(!dir.join("previews/9.bin").exists());
+        assert!(dir.join("images/2.bin").exists(), "a saved entry's picture stays");
         let _ = fs::remove_dir_all(dir);
     }
 

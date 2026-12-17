@@ -1,8 +1,8 @@
 //! Small copies of images for lists and previews. The Library and the
 //! preview show pictures a few hundred points wide; decoding a full 5K
 //! screenshot or a 40 MB TIFF for that is what made them slow. Each small
-//! copy is made once, off the main thread, and kept in memory (never on
-//! disk) for the rest of the run.
+//! copy is made once, off the main thread, and kept in memory for the rest
+//! of the run. A screenshot's is also saved next to it (`shots::preview`).
 
 use std::collections::HashMap;
 use std::ptr::null_mut;
@@ -25,12 +25,17 @@ static CACHE: Mutex<Option<HashMap<String, Arc<Vec<u8>>>>> = Mutex::new(None);
 
 /// The small copy for `key` (e.g. "image/12"), made from `full` on first use.
 pub fn get(key: &str, full: impl FnOnce() -> Option<Arc<Vec<u8>>>) -> Option<Arc<Vec<u8>>> {
+    cached(key, || scaled_png(&full()?, MAX_PX))
+}
+
+/// The small copy for `key` from memory, or from `make` the first time.
+pub fn cached(key: &str, make: impl FnOnce() -> Option<Vec<u8>>) -> Option<Arc<Vec<u8>>> {
     if let Some(hit) = CACHE.lock().unwrap().as_ref().and_then(|c| c.get(key).cloned()) {
         return Some(hit);
     }
     // Made without the lock held: two requests for the same key at once
     // both do the work, which is rare and harmless.
-    let small = Arc::new(scaled_png(&full()?, MAX_PX)?);
+    let small = Arc::new(make()?);
     let mut cache = CACHE.lock().unwrap();
     let cache = cache.get_or_insert_with(HashMap::new);
     if cache.len() >= CACHE_CAP {

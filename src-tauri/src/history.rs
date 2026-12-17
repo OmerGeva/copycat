@@ -11,9 +11,63 @@ use serde::Serialize;
 /// here and is what gets pasted; the cut only bounds the IPC payload.
 const VIEW_TEXT_LIMIT: usize = 2_000;
 
+/// An image's encoded bytes: in memory, or kept on disk and read each time
+/// they are needed. Saved screenshots are kept on disk: there can be
+/// hundreds, each several megabytes, and holding them all would make
+/// Copycat as heavy as all of them together.
+#[derive(Clone)]
+pub enum Pixels {
+    Memory(Arc<Vec<u8>>),
+    Disk { len: usize, read: Arc<dyn Fn() -> Option<Vec<u8>> + Send + Sync> },
+}
+
+impl Pixels {
+    pub fn len(&self) -> usize {
+        match self {
+            Pixels::Memory(b) => b.len(),
+            Pixels::Disk { len, .. } => *len,
+        }
+    }
+
+    /// The bytes; read from disk for an image kept there (`None` if that fails).
+    pub fn get(&self) -> Option<Arc<Vec<u8>>> {
+        match self {
+            Pixels::Memory(b) => Some(b.clone()),
+            Pixels::Disk { read, .. } => read().map(Arc::new),
+        }
+    }
+
+    pub fn on_disk(&self) -> bool {
+        matches!(self, Pixels::Disk { .. })
+    }
+}
+
+impl From<Vec<u8>> for Pixels {
+    fn from(bytes: Vec<u8>) -> Self {
+        Pixels::Memory(Arc::new(bytes))
+    }
+}
+
+impl std::fmt::Debug for Pixels {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let place = if self.on_disk() { "on disk" } else { "in memory" };
+        write!(f, "Pixels({} bytes {place})", self.len())
+    }
+}
+
+impl PartialEq for Pixels {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Pixels::Memory(a), Pixels::Memory(b)) => a == b,
+            (Pixels::Disk { read: a, .. }, Pixels::Disk { read: b, .. }) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Image {
-    pub bytes: Arc<Vec<u8>>,
+    pub bytes: Pixels,
     /// Pasteboard type the bytes are in ("public.png" or "public.tiff").
     pub uti: String,
     pub width: u32,
@@ -38,7 +92,11 @@ impl Content {
     fn same_as(&self, other: &Content) -> bool {
         match (self, other) {
             (Content::Text(a), Content::Text(b)) => a == b,
-            (Content::Image(a), Content::Image(b)) => a.hash == b.hash && a.bytes.len() == b.bytes.len(),
+            // An image kept on disk has no fingerprint in memory; it is never
+            // taken for a new copy.
+            (Content::Image(a), Content::Image(b)) => {
+                !a.bytes.on_disk() && !b.bytes.on_disk() && a.hash == b.hash && a.bytes.len() == b.bytes.len()
+            }
             _ => false,
         }
     }
@@ -132,20 +190,43 @@ pub struct History {
     max: usize,
     /// Cap on unpinned images, which are far bigger than text.
     max_images: usize,
-    /// Cap on unpinned screenshots, counted apart from copied images.
-    max_screenshots: usize,
+    /// How long unpinned screenshots are kept, in seconds; `None` keeps
+    /// them until deleted. Screenshots have no count cap.
+    screenshot_age: Option<u64>,
 }
 
 impl History {
     pub fn new(max: usize, max_images: usize) -> Self {
-        Self { entries: Vec::new(), next_id: 1, max, max_images, max_screenshots: 10 }
+        Self { entries: Vec::new(), next_id: 1, max, max_images, screenshot_age: None }
     }
 
-    /// How many screenshots to keep (pins not counted). Settings will call it.
-    #[allow(dead_code)]
-    pub fn set_screenshot_cap(&mut self, n: usize) {
-        self.max_screenshots = n;
-        self.drop_oldest_unpinned();
+    /// How long unpinned screenshots are kept, in seconds (`None`: until
+    /// deleted). Takes effect at the next `expire_screenshots`.
+    pub fn set_screenshot_age(&mut self, age: Option<u64>) {
+        self.screenshot_age = age;
+    }
+
+    /// Removes unpinned screenshots taken longer ago than they are kept.
+    /// Returns how many went.
+    pub fn expire_screenshots(&mut self, now: u64) -> usize {
+        let Some(age) = self.screenshot_age else { return 0 };
+        let before = self.entries.len();
+        self.entries.retain(|e| !e.screenshot || e.pinned || e.copied_at.saturating_add(age) > now);
+        before - self.entries.len()
+    }
+
+    /// Swaps the in-memory bytes of images for ones read from disk, for
+    /// each entry `disk` has a copy of (screenshots, once saved).
+    pub fn move_to_disk(&mut self, disk: impl Fn(u64) -> Option<Pixels>) {
+        for e in &mut self.entries {
+            if let Content::Image(i) = &mut e.content {
+                if !i.bytes.on_disk() {
+                    if let Some(pixels) = disk(e.id) {
+                        i.bytes = pixels;
+                    }
+                }
+            }
+        }
     }
 
     /// An id for an entry that will be added shortly (`push_screenshot_as`),
@@ -199,15 +280,12 @@ impl History {
     }
 
     fn drop_oldest_unpinned(&mut self) {
-        let (mut all, mut images, mut shots) = (0, 0, 0);
-        let (max, max_images, max_shots) = (self.max, self.max_images, self.max_screenshots);
+        let (mut all, mut images) = (0, 0);
+        let (max, max_images) = (self.max, self.max_images);
         self.entries.retain(|e| {
-            if e.pinned {
+            // Screenshots are kept by age (`expire_screenshots`), not count.
+            if e.pinned || e.screenshot {
                 return true;
-            }
-            if e.screenshot {
-                shots += 1;
-                return shots <= max_shots;
             }
             all += 1;
             if matches!(e.content, Content::Image(_)) {
@@ -306,7 +384,7 @@ mod tests {
 
     fn image(seed: u8) -> Content {
         Content::Image(Image {
-            bytes: Arc::new(vec![seed; 4]),
+            bytes: vec![seed; 4].into(),
             uti: "public.png".into(),
             width: 2,
             height: 1,
@@ -433,18 +511,41 @@ mod tests {
     }
 
     #[test]
-    fn screenshots_have_their_own_cap() {
-        let mut h = History::new(10, 10);
-        for i in 0..4u8 {
+    fn screenshots_are_kept_by_age_not_count() {
+        let mut h = History::new(2, 2);
+        for i in 0..5u8 {
             let Content::Image(img) = image(i) else { unreachable!() };
-            h.push_screenshot(img, i as u64);
+            h.push_screenshot(img, 100 + i as u64);
         }
         h.push(text("t"), None, 9);
-        h.set_screenshot_cap(2);
+        let shots = |h: &History| h.views().iter().filter(|e| e.screenshot).count();
+        assert_eq!(shots(&h), 5, "no count cap, even past the history's own caps");
+
+        let oldest = h.entries().iter().rev().find(|e| e.screenshot).unwrap().id;
+        h.toggle_pin(oldest);
+        assert_eq!(h.expire_screenshots(1_000), 0, "kept forever until an age is set");
+        h.set_screenshot_age(Some(898));
+        // Taken at 100..=104; at 1000 the ones older than 898 s (102 and before) go.
+        assert_eq!(h.expire_screenshots(1_000), 2);
         let v = h.views();
-        assert_eq!(v.iter().filter(|e| e.screenshot).count(), 2);
+        assert_eq!(shots(&h), 3, "two newest, and the pinned oldest");
+        assert!(v.iter().any(|e| e.id == oldest), "pinned screenshots never expire");
         assert_eq!(v.iter().filter(|e| !e.screenshot).count(), 1, "copies are not affected");
-        assert!(v[1].text.starts_with("Screenshot ("));
+    }
+
+    #[test]
+    fn saved_images_move_to_disk_and_are_read_from_there() {
+        let mut h = History::new(10, 10);
+        let Content::Image(img) = image(7) else { unreachable!() };
+        let id = h.push_screenshot(img, 1);
+        h.move_to_disk(|i| (i == id).then(|| Pixels::Disk { len: 4, read: Arc::new(|| Some(vec![7; 4])) }));
+        let pixels = h.image(id).unwrap().bytes;
+        assert!(pixels.on_disk());
+        assert_eq!(pixels.len(), 4);
+        assert_eq!(*pixels.get().unwrap(), vec![7; 4]);
+        // An image on disk is never taken for a new copy of the same bytes.
+        assert!(h.push(image(7), None, 2));
+        assert_eq!(h.views().len(), 2);
     }
 
     #[test]

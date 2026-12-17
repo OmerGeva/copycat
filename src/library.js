@@ -20,10 +20,11 @@ const SVG = {
   trash: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>',
   search: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>',
   color: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="5"/></svg>',
+  lock: '<svg class="lock" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5A3.2 3.2 0 0 0 4.8 4.7V6.5h-.6A1.2 1.2 0 0 0 3 7.7v5.6a1.2 1.2 0 0 0 1.2 1.2h7.6a1.2 1.2 0 0 0 1.2-1.2V7.7a1.2 1.2 0 0 0-1.2-1.2h-.6V4.7A3.2 3.2 0 0 0 8 1.5zm-1.9 5V4.7a1.9 1.9 0 0 1 3.8 0v1.8z"/></svg>',
   pinFilled: '<svg class="pin" viewBox="0 0 16 16" fill="currentColor"><path d="M10.1 1.6a.8.8 0 0 1 1.1 0l3.2 3.2a.8.8 0 0 1 0 1.1l-.6.6a.8.8 0 0 1-.9.2l-2.2 2.2.3 2.4a.8.8 0 0 1-.2.7l-.7.7a.8.8 0 0 1-1.1 0L6.6 10.3l-3.4 3.4a.6.6 0 0 1-.9-.9l3.4-3.4-2.4-2.4a.8.8 0 0 1 0-1.1l.7-.7a.8.8 0 0 1 .7-.2l2.4.3 2.2-2.2a.8.8 0 0 1 .2-.9z"/></svg>',
 };
 
-let data = { clips: [], shots: [], prefs: { theme: "system" } };
+let data = { clips: [], shots: [], prefs: { theme: "system", keep_screenshots_days: 30 }, shots_disk: null };
 // view: { kind: "clips" | "shots" | "pinned" | "type" | "prefs", value? }
 let view = { kind: location.hash === "#shots" ? "shots" : "clips" };
 let selected = null; // id in the current view
@@ -334,11 +335,18 @@ function buildShots() {
         button(justCopied(s.id) ? "Copied" : "Copy", "", "", (b) => copyShot(s.id, b)),
         button("Edit", "", "", () => invoke("open_editor", { id: s.id })),
         button("Pin", "", "Pin on top of every window", () => invoke("pin_shot", { id: s.id })),
+        // Locked screenshots are never deleted by "Keep screenshots".
+        button(s.pinned ? "Unlock" : "Lock", "", s.pinned ? "Delete it with the others when it gets old" : "Never delete it automatically", () =>
+          invoke("toggle_lock_shot", { id: s.id }),
+        ),
       );
       pic.append(img, hov);
       dragOut(pic, s.id);
       const cap = el("div", "cap");
-      cap.append(el("b", "", `${s.width} × ${s.height}`), el("span", "", clock(s.copied_at)));
+      const when = el("span", "", clock(s.copied_at));
+      if (s.pinned) when.prepend(svg(SVG.lock));
+      when.title = s.pinned ? "Locked: never deleted automatically" : "";
+      cap.append(el("b", "", `${s.width} × ${s.height}`), when);
       card.append(pic, cap);
       card.addEventListener("click", () => {
         selected = s.id;
@@ -401,6 +409,7 @@ function buildPrefs() {
   field.append(label, seg);
   group.append(field);
   form.append(el("h2", "", "Appearance"), group);
+  form.append(el("h2", "", "Screenshots"), screenshotPrefs());
 
   // About: the version in use, and a way to the newest one. Copycat makes no network
   // requests, so this opens the latest release on GitHub in the browser.
@@ -420,6 +429,60 @@ function buildPrefs() {
   form.append(el("h2", "", "About"), about);
   page.append(form);
   viewEl.append(page);
+}
+
+/** How long screenshots are kept, and the space the saved ones take. */
+const KEEP_CHOICES = [[1, "1 Day"], [7, "1 Week"], [30, "30 Days"], [365, "1 Year"], [null, "Forever"]];
+
+function screenshotPrefs() {
+  const group = el("div", "group");
+  const keep = el("div", "field");
+  const label = el("div", "", "Keep screenshots");
+  label.append(el("div", "hint", "Locked ones are always kept."));
+  const seg = el("div", "seg");
+  const mark = () => seg.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", KEEP_CHOICES[i][0] === (data.prefs.keep_screenshots_days ?? null)));
+  for (const [days, name] of KEEP_CHOICES) {
+    seg.append(
+      button(name, "", "", async () => {
+        try {
+          const gone = await invoke("set_keep_screenshots", { days });
+          data.prefs.keep_screenshots_days = days;
+          mark();
+          if (gone) flash(`Deleted ${gone} older screenshot${gone === 1 ? "" : "s"}`);
+        } catch (err) {
+          flash(String(err));
+        }
+      }),
+    );
+  }
+  mark();
+  keep.append(label, seg);
+
+  const space = el("div", "field");
+  space.append(el("div", "", "Space used"), el("div", "value", ""));
+  space.firstChild.append(el("div", "hint", ""));
+  space.id = "space";
+  group.append(keep, space);
+  queueMicrotask(updateSpace);
+  return group;
+}
+
+/** Bytes as macOS shows them in Finder: 1 KB is 1,000 bytes. */
+function diskSize(bytes) {
+  if (bytes < 1e6) return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+  if (bytes < 1e9) return `${(bytes / 1e6).toFixed(1)} MB`;
+  return `${(bytes / 1e9).toFixed(2)} GB`;
+}
+
+function updateSpace() {
+  const space = document.getElementById("space");
+  if (!space) return;
+  const n = data.shots.length;
+  const saved = data.shots_disk != null;
+  space.querySelector(".value").textContent = saved ? (n ? diskSize(data.shots_disk) : "None") : "";
+  space.querySelector(".hint").textContent = !saved
+    ? "Nothing is saved: macOS has not given Copycat its Keychain key."
+    : `${n} screenshot${n === 1 ? "" : "s"}, saved encrypted on this Mac.`;
 }
 
 // ---------- render ----------
@@ -442,7 +505,7 @@ function render(rebuild) {
     renderClipsBody();
     return;
   }
-  if (!rebuild && view.kind === "prefs") return;
+  if (!rebuild && view.kind === "prefs") return updateSpace();
   viewEl.replaceChildren();
   listEl = detailEl = null;
   if (view.kind === "shots") buildShots();

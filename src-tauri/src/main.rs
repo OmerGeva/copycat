@@ -497,22 +497,22 @@ fn asset_response(app: &AppHandle, path: &str) -> Response<Vec<u8>> {
     // cache on disk. App icons are
     // public and never change, so they may be.
     let found = if let Some(id) = path.strip_prefix("/image/") {
-        id.parse::<u64>()
-            .ok()
-            .and_then(|id| app.state::<AppState>().history.lock().unwrap().image(id))
-            .map(|i| (if i.uti == "public.png" { "image/png" } else { "image/tiff" }, i.bytes, "no-store"))
+        let image = id.parse::<u64>().ok().and_then(|id| app.state::<AppState>().history.lock().unwrap().image(id));
+        image.and_then(|i| Some((if i.uti == "public.png" { "image/png" } else { "image/tiff" }, i.bytes.get()?, "no-store")))
     } else if let Some(key) = path.strip_prefix("/thumb/") {
-        // Small copies for lists and previews (thumbs.rs). Never on disk,
-        // and not cached by WebKit either, like the full images.
-        let full = || -> Option<Arc<Vec<u8>>> {
-            if let Some(id) = key.strip_prefix("image/") {
-                let id = id.parse::<u64>().ok()?;
-                app.state::<AppState>().history.lock().unwrap().image(id).map(|i| i.bytes)
-            } else {
-                shots::image_soon(app, key.strip_prefix("shot/")?.parse::<u64>().ok()?)
-            }
+        // Small copies for lists and previews (thumbs.rs), not cached by
+        // WebKit, like the full images. A screenshot's is also saved, sealed,
+        // next to it (shots::preview); a copied image's never is.
+        let small = if let Some(id) = key.strip_prefix("image/") {
+            let full = || -> Option<Arc<Vec<u8>>> {
+                let image = app.state::<AppState>().history.lock().unwrap().image(id.parse().ok()?);
+                image?.bytes.get()
+            };
+            thumbs::get(key, full)
+        } else {
+            key.strip_prefix("shot/").and_then(|id| id.parse().ok()).and_then(|id| shots::preview(app, id))
         };
-        thumbs::get(key, full).map(|b| ("image/png", b, "no-store"))
+        small.map(|b| ("image/png", b, "no-store"))
     } else if let Some(id) = path.strip_prefix("/icon/") {
         icons::png(id).map(|b| ("image/png", b, "max-age=31536000, immutable"))
     } else if let Some(id) = path.strip_prefix("/shot/") {
@@ -624,10 +624,12 @@ fn main() {
             library::copy_entry,
             library::set_theme,
             library::open_releases,
+            library::set_keep_screenshots,
             shots::remove_shot,
             shots::capture_area,
             shots::capture_text,
             shots::drag_shot,
+            shots::toggle_lock_shot,
             shots::editor_done,
             perf::perf_mark,
             shots::pin_shot,

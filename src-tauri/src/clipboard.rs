@@ -1,6 +1,5 @@
 //! Reads and writes the macOS pasteboard through AppKit directly.
 
-use std::sync::Arc;
 
 use objc2_app_kit::{
     NSBitmapImageRep, NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeString,
@@ -76,7 +75,7 @@ fn image_from(data: &NSData, uti: &str) -> Option<Image> {
         let rep = NSBitmapImageRep::imageRepWithData(data)?;
         (rep.pixelsWide().max(0) as u32, rep.pixelsHigh().max(0) as u32)
     };
-    Some(Image { hash: hash_bytes(&bytes), bytes: Arc::new(bytes), uti: uti.to_string(), width, height })
+    Some(Image { hash: hash_bytes(&bytes), bytes: bytes.into(), uti: uti.to_string(), width, height })
 }
 
 /// Puts content on the pasteboard and returns the new change count, so the
@@ -91,8 +90,12 @@ pub fn write(content: &Content) -> isize {
                 pb.setString_forType(&NSString::from_str(t), NSPasteboardTypeString);
             }
             Content::Image(i) => {
-                let data = NSData::with_bytes(&i.bytes);
-                pb.setData_forType(Some(&data), &NSString::from_str(&i.uti));
+                // A picture kept on disk is read here; one that cannot be
+                // read leaves the clipboard empty rather than wrong.
+                if let Some(bytes) = i.bytes.get() {
+                    let data = NSData::with_bytes(&bytes);
+                    pb.setData_forType(Some(&data), &NSString::from_str(&i.uti));
+                }
             }
         }
         pb.changeCount()

@@ -15,15 +15,15 @@ use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager};
 
 use crate::history::{hash_bytes, Content, EntryView, History, Image};
 use crate::screen::Rect;
-use crate::store::Store;
+use crate::store::{Store, Vault};
 use crate::{capture, clipboard, hide_windows, now, panel, screen, AppState};
 
 /// The full-screen capture overlay.
 pub const CAPTURE: &str = "capture";
 /// The thumbnail in the corner after a capture.
 pub const THUMB: &str = "thumb";
-/// How many screenshots are kept (pins not counted).
-const KEEP: usize = 10;
+/// A day, in seconds, for how long screenshots are kept (Preferences).
+const DAY: u64 = 24 * 60 * 60;
 
 /// The thumbnail takes the picture's shape inside this box.
 const THUMB_MAX_W: f64 = 260.0;
@@ -67,12 +67,14 @@ pub struct Shots {
     /// being made (a fraction of a second after a capture).
     pending: Mutex<std::collections::HashSet<u64>>,
     store: Mutex<Option<Store>>,
+    /// Reads the saved pictures and their small previews; `None` until the
+    /// store is open, and for good when the Keychain gave no key.
+    vault: Mutex<Option<Vault>>,
 }
 
 impl Default for Shots {
     fn default() -> Self {
-        let mut captures = History::new(0, 0);
-        captures.set_screenshot_cap(KEEP);
+        let captures = History::new(0, 0);
         Shots {
             current: Mutex::new(None),
             last_display: Mutex::new(None),
@@ -81,13 +83,61 @@ impl Default for Shots {
             captures: Mutex::new(captures),
             pending: Mutex::new(Default::default()),
             store: Mutex::new(None),
+            vault: Mutex::new(None),
         }
     }
 }
 
 /// A screenshot's PNG, for `copycat://localhost/shot/<id>`.
+/// A saved one is read from disk, without holding the list's lock.
 pub fn image(app: &AppHandle, id: u64) -> Option<Arc<Vec<u8>>> {
-    app.state::<Shots>().captures.lock().unwrap().image(id).map(|i| i.bytes)
+    let image = app.state::<Shots>().captures.lock().unwrap().image(id);
+    image?.bytes.get()
+}
+
+/// A screenshot's small copy for lists: from memory, else the one saved
+/// next to it, else made from the picture once and saved for next time.
+pub fn preview(app: &AppHandle, id: u64) -> Option<Arc<Vec<u8>>> {
+    let vault = app.state::<Shots>().vault.lock().unwrap().clone();
+    crate::thumbs::cached(&format!("shot/{id}"), || {
+        if let Some(small) = vault.as_ref().and_then(|v| v.preview(id)) {
+            return Some(small);
+        }
+        let small = crate::thumbs::scaled_png(&image_soon(app, id)?, crate::thumbs::MAX_PX)?;
+        // Only next to a saved picture: an unsaved one has no file to sit by.
+        if let Some(v) = vault.filter(|v| v.pixels(id).is_some()) {
+            let _ = v.put_preview(id, &small);
+        }
+        Some(small)
+    })
+}
+
+/// How long unpinned screenshots are kept, from Preferences.
+fn kept_for(app: &AppHandle) -> Option<u64> {
+    let days = app.state::<crate::library::Library>().prefs.lock().unwrap().keep_screenshots_days;
+    days.map(|d| u64::from(d) * DAY)
+}
+
+/// Applies Preferences' "Keep screenshots": removes unpinned screenshots
+/// older than that, and saves if any went. Returns how many went.
+pub fn expire(app: &AppHandle) -> usize {
+    let age = kept_for(app);
+    let shots = app.state::<Shots>();
+    let gone = {
+        let mut captures = shots.captures.lock().unwrap();
+        captures.set_screenshot_age(age);
+        captures.expire_screenshots(now())
+    };
+    if gone > 0 {
+        save(app);
+    }
+    gone
+}
+
+/// Bytes the saved screenshots take on disk; `None` when nothing is saved.
+pub fn disk_size(app: &AppHandle) -> Option<u64> {
+    let vault = app.state::<Shots>().vault.lock().unwrap().clone();
+    vault.map(|v| v.disk_size())
 }
 
 /// Like `image`, but waits for a screenshot that was just taken and is
@@ -109,31 +159,44 @@ pub fn image_soon(app: &AppHandle, id: u64) -> Option<Arc<Vec<u8>>> {
 /// Loads the saved screenshots. Without a Keychain key nothing is saved.
 pub fn load(app: &AppHandle) {
     let shots = app.state::<Shots>();
-    let Some(mut store) = Store::open_in(&app.config().identifier, "screenshots") else { return };
+    let Some(store) = Store::open_in(&app.config().identifier, "screenshots") else { return };
+    let mut store = store.keeping_images_on_disk();
     let t = std::time::Instant::now();
     let loaded = store.load();
     crate::perf::note(&format!("screenshots loaded from disk, {} entries", loaded.len()), t.elapsed());
     shots.captures.lock().unwrap().restore(loaded);
     crate::thumbs::clear(); // restoring renumbers anything captured meanwhile
+    *shots.vault.lock().unwrap() = Some(store.vault());
     crate::library::refresh(app);
     if crate::perf::bench() {
         return; // the benchmark never writes the store
     }
     *shots.store.lock().unwrap() = Some(store);
+    // Expired while Copycat was closed, and anything captured meanwhile.
+    expire(app);
+    save(app);
 }
 
-/// Saves the screenshot list on its own thread (captures are rare).
+/// Saves the screenshot list on its own thread (captures are rare). Once a
+/// picture is in its file, the copy in memory is let go: it is read from
+/// disk when needed.
 fn save(app: &AppHandle) {
     let worker = app.clone();
     thread::spawn(move || {
         let shots = worker.state::<Shots>();
         let entries = shots.captures.lock().unwrap().entries().to_vec();
-        let mut store = shots.store.lock().unwrap();
-        if let Some(store) = store.as_mut() {
+        let vault = {
+            let mut store = shots.store.lock().unwrap();
+            let Some(store) = store.as_mut() else { return };
             if let Err(e) = store.save(&entries) {
                 eprintln!("copycat: could not save screenshots: {e}");
+                return;
             }
-        }
+            store.vault()
+        };
+        shots.captures.lock().unwrap().move_to_disk(|id| vault.pixels(id));
+        let ui = worker.clone();
+        let _ = worker.run_on_main_thread(move || crate::library::refresh(&ui)); // the space used changed
     });
 }
 
@@ -283,8 +346,10 @@ fn finish_picture(app: &AppHandle, picture: &CGImage) {
     let png = capture::image_png(picture);
     crate::perf::step(&format!("PNG encoded, {} KB", png.as_ref().map_or(0, |p| p.len() / 1024)));
     if let Some(png) = png {
-        let image = Image { hash: hash_bytes(&png), bytes: Arc::new(png), uti: "public.png".into(), width, height };
-        shots.captures.lock().unwrap().push_screenshot_as(id, image, now());
+        let image = Image { hash: hash_bytes(&png), bytes: png.into(), uti: "public.png".into(), width, height };
+        let mut captures = shots.captures.lock().unwrap();
+        captures.push_screenshot_as(id, image, now());
+        captures.expire_screenshots(now());
     }
     let kept = shots.pending.lock().unwrap().remove(&id) && image(app, id).is_some();
     let ui = app.clone();
@@ -304,9 +369,15 @@ fn finish(app: &AppHandle, png: Vec<u8>) {
     crate::perf::step(&format!("PNG encoded, {} KB", png.len() / 1024));
     let Some((width, height)) = capture::pixel_size(&png) else { return };
     crate::perf::step("size read back (decodes the PNG)");
-    let image = Image { hash: hash_bytes(&png), bytes: Arc::new(png), uti: "public.png".into(), width, height };
+    let image = Image { hash: hash_bytes(&png), bytes: png.into(), uti: "public.png".into(), width, height };
     crate::perf::step("hashed");
-    let id = app.state::<Shots>().captures.lock().unwrap().push_screenshot(image, now());
+    let shots = app.state::<Shots>();
+    let id = {
+        let mut captures = shots.captures.lock().unwrap();
+        let id = captures.push_screenshot(image, now());
+        captures.expire_screenshots(now());
+        id
+    };
     save(app);
     let ui = app.clone();
     let _ = app.run_on_main_thread(move || {
@@ -453,7 +524,7 @@ pub fn cancel_capture(app: AppHandle) {
 /// screenshot does not land in the clipboard history.
 fn copy_png(state: &AppState, bytes: Vec<u8>) {
     let Some((width, height)) = capture::pixel_size(&bytes) else { return };
-    let content = Content::Image(Image { hash: hash_bytes(&bytes), bytes: Arc::new(bytes), uti: "public.png".into(), width, height });
+    let content = Content::Image(Image { hash: hash_bytes(&bytes), bytes: bytes.into(), uti: "public.png".into(), width, height });
     let change = clipboard::write(&content);
     state.own_change.store(change, Ordering::SeqCst);
 }
@@ -564,6 +635,16 @@ pub fn views(app: &AppHandle) -> Vec<EntryView> {
     app.state::<Shots>().captures.lock().unwrap().views()
 }
 
+/// Locks a screenshot so "Keep screenshots" never deletes it, or unlocks
+/// it. (In the list a locked screenshot is a pinned entry; "Pin" in the
+/// Library is `pin_shot`, which floats it on screen.)
+#[tauri::command]
+pub fn toggle_lock_shot(id: u64, app: AppHandle) {
+    app.state::<Shots>().captures.lock().unwrap().toggle_pin(id);
+    save(&app);
+    crate::library::refresh(&app);
+}
+
 #[tauri::command]
 pub fn remove_shot(id: u64, app: AppHandle) {
     app.state::<Shots>().captures.lock().unwrap().remove(id);
@@ -599,7 +680,7 @@ pub async fn editor_done(request: tauri::ipc::Request<'_>, app: AppHandle) -> Re
         .ok_or("Which screenshot is this?")?;
     let png = raw_png(&request)?;
     let (width, height) = capture::pixel_size(&png).ok_or("That is not a picture.")?;
-    let image = Image { hash: hash_bytes(&png), bytes: Arc::new(png), uti: "public.png".into(), width, height };
+    let image = Image { hash: hash_bytes(&png), bytes: png.into(), uti: "public.png".into(), width, height };
     app.state::<Shots>()
         .captures
         .lock()
