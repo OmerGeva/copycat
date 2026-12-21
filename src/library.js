@@ -339,6 +339,7 @@ function buildShots() {
         button(s.pinned ? "Unlock" : "Lock", "", s.pinned ? "Delete it with the others when it gets old" : "Never delete it automatically", () =>
           invoke("toggle_lock_shot", { id: s.id }),
         ),
+        button(SVG.trash, "del", "Delete (⌫)", () => invoke("remove_shot", { id: s.id })),
       );
       pic.append(img, hov);
       dragOut(pic, s.id);

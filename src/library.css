@@ -559,6 +559,17 @@ nav {
   font-size: 12px;
 }
 
+.hov button.del {
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+}
+
+.hov button.del svg {
+  width: 14px;
+  height: 14px;
+}
+
 .hov button:hover {
   background: var(--fill-strong);
 }
