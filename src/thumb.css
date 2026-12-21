@@ -79,6 +79,15 @@ body {
   border-radius: 15px;
 }
 
+/* A tall, narrow picture: Copy and Edit side by side need 152 points,
+   more than its thumbnail is wide, so they stack. (When the thumbnail is
+   this narrow it is always the full 200 points tall.) */
+@media (max-width: 171px) {
+  .acts {
+    flex-direction: column;
+  }
+}
+
 .acts button:hover {
   background: rgba(60, 60, 66, 0.62);
 }
