@@ -768,7 +768,9 @@ const BACKDROPS = [
 /** Padding, as a share of the picture's longer side. */
 const PADS = { s: 0.04, m: 0.08, l: 0.13 };
 
-let backdrop = Number(localStorage.getItem("backdrop")) || 0;
+// Every picture opens without a background; only the size is remembered.
+let backdrop = 0;
+localStorage.removeItem("backdrop"); // remembered by 0.3.0 and earlier
 let padKey = localStorage.getItem("pad") || "m";
 
 /** Sizes in image pixels for a picture of w × h; null with no backdrop. */
@@ -799,7 +801,6 @@ padsEl.querySelectorAll("button").forEach((btn) => btn.addEventListener("click",
 function setBackdrop(i, pad) {
   backdrop = i;
   padKey = pad;
-  localStorage.setItem("backdrop", String(i));
   localStorage.setItem("pad", pad);
   showBackdrop();
   fit();
