@@ -178,9 +178,23 @@ function rowLabel(e) {
 let listEl = null;
 let detailEl = null;
 
+/** The selected item, or when it has just gone, the one that took its place:
+    the next in the list as last drawn, else the one before. */
+function keepSelection(list) {
+  const here = new Set(list.map((e) => String(e.id)));
+  if (selected != null && here.has(String(selected))) return selected;
+  const drawn = [...listEl.querySelectorAll(".row")].map((r) => r.dataset.id);
+  const at = selected == null ? -1 : drawn.indexOf(String(selected));
+  if (at >= 0) {
+    const near = drawn.slice(at + 1).find((id) => here.has(id)) ?? drawn.slice(0, at).reverse().find((id) => here.has(id));
+    if (near != null) return list.find((e) => String(e.id) === near).id;
+  }
+  return list[0]?.id ?? null;
+}
+
 function renderClipList() {
   const list = currentClips();
-  if (selected == null || !list.some((e) => e.id === selected)) selected = list[0]?.id ?? null;
+  selected = keepSelection(list);
   const top = listEl.scrollTop;
   listEl.replaceChildren();
   if (!list.length) listEl.append(el("p", "empty", query ? "Nothing matches." : "Nothing here yet."));
@@ -497,7 +511,7 @@ function viewTitle() {
 }
 
 /** Rebuilds the view on navigation; on a data update the clip list keeps
-    its search box and scroll position. */
+    its search box, and both lists keep their scroll position. */
 function render(rebuild) {
   renderNav();
   title.textContent = viewTitle();
@@ -507,10 +521,13 @@ function render(rebuild) {
     return;
   }
   if (!rebuild && view.kind === "prefs") return updateSpace();
+  const top = rebuild ? 0 : (viewEl.querySelector(".grid")?.scrollTop ?? 0);
   viewEl.replaceChildren();
   listEl = detailEl = null;
-  if (view.kind === "shots") buildShots();
-  else if (view.kind === "prefs") buildPrefs();
+  if (view.kind === "shots") {
+    buildShots();
+    viewEl.querySelector(".grid").scrollTop = top;
+  } else if (view.kind === "prefs") buildPrefs();
   else buildClips();
 }
 
